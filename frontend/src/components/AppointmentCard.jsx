@@ -1,0 +1,76 @@
+import "./common.css"
+import React from "react";
+import API from "../utils/api";
+import { toast } from "react-toastify";
+
+const AppointmentCard = ({ appointment, refresh }) => {
+  const { _id, patient, date, time, status } = appointment;
+
+  const updateStatus = async (newStatus) => {
+    try {
+      await API.put(`/doctor/appointments/${_id}/${newStatus}`);
+      toast.success(`Appointment ${newStatus} successfully ✅`);
+      refresh(); // Re-fetch list
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to update status ❌");
+    }
+  };
+
+  return (
+ <div
+  className={`border rounded-xl p-4 shadow task-card ${
+    status === "pending"
+      ? "bg-yellow-100"
+      : status === "accepted"
+      ? "accepted"
+      : status === "completed"
+      ? "completed"
+      : status === "rejected"
+      ? "rejected"
+      : "bg-white"
+  }`}
+>
+
+    <h3 className="text-lg font-semibold text-gray-800">
+      Patient: {patient?.name}
+    </h3>
+    <p className="text-gray-600 font-semibold">
+      Date: {date} | Time: {time}
+    </p>
+    <p className="text-gray-500 mb-3 font-semibold">
+      Status: <span className="capitalize">{status}</span>
+    </p>
+
+    {status === "pending" && (
+      <div className="space-x-2">
+        <button
+          onClick={() => updateStatus("accept")}
+          className="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700"
+        >
+          Accept
+        </button>
+        <button
+          onClick={() => updateStatus("reject")}
+          className="bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700"
+        >
+          Reject
+        </button>
+      </div>
+    )}
+
+    {status === "accepted" && (
+      <div className="space-x-2">
+        <button
+          onClick={() => updateStatus("completed")}
+          className="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700"
+        >
+          Mark as completed
+        </button>
+      </div>
+    )}
+  </div>
+);
+
+};
+
+export default AppointmentCard;
