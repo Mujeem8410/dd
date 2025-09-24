@@ -2,6 +2,9 @@ import React, { useEffect, useState } from "react";
 import AdminNavbar from "../components/AdminNavbar";
 import API from "../utils/api";
 import { toast } from "react-toastify"; 
+import { Link } from "react-router-dom";
+import { saveAs } from "file-saver";
+
 
 const AdminAppointments = () => {
   const [appointments, setAppointments] = useState([]);
@@ -12,7 +15,8 @@ const AdminAppointments = () => {
       
       setAppointments(res.data);
     } catch (err) {
-      toast.error((err.response?.data?.message || err.message));
+   if (!err.response?.data?.message?.toLowerCase().includes("token"))
+      toast.error(err.response?.data?.message || err.message);
     }
   };
 
@@ -20,11 +24,31 @@ const AdminAppointments = () => {
     fetchAppointments();
   }, []);
 
+  const handleExportAppointments = async () => {
+  try {
+    const res = await API.get("/admin/export/appointments", {
+      responseType: "blob",
+    });
+
+    saveAs(res.data, "appointments.csv");
+  } catch (err) {
+    console.error("Export failed:", err);
+  }
+};
+
   return (
-    <div className="mt-4" >
+    <div className=" mt-20">
       <AdminNavbar />
-      <div className="p-6">
-        <h1 className="text-2xl font-bold text-blue-700 mb-4">All Appointments</h1>
+     <div className="p-6">
+            <div className="flex justify-between items-center ">
+              <Link to="/admin/dashboard" className="bg-blue-400 text-white px-4 py-2 rounded-md">Dashboard</Link>
+              <h1 className="text-2xl font-bold text-red-700 mb-4 mx-2">Manage Appointment
+    
+              </h1>
+             <button onClick={handleExportAppointments} className="bg-blue-400 text-white px-4 py-2 rounded">
+              Export Apmt CSV
+            </button>
+              </div>
 
         <div className="overflow-x-auto">
           <table className="min-w-full border text-sm text-left mt-2">
@@ -60,6 +84,7 @@ const AdminAppointments = () => {
           </table>
         </div>
       </div>
+      
     </div>
   );
 };

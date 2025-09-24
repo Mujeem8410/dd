@@ -15,11 +15,10 @@ const DoctorDashboard = () => {
       const res = await API.get("/doctor/appointments");
       setLoading(true);
       setAppointments(res.data);
-
-      
     } catch (err) {
-      const msg = err.response?.data?.message || "Failed to fetch appointments ❌";
-      toast.error(msg);
+          if (!err.response?.data?.message?.toLowerCase().includes("token")){
+            toast.error(err.response?.data?.message || "Error fetching appointments");
+          }
       
     } finally {
       setLoading(false);
@@ -34,7 +33,7 @@ const DoctorDashboard = () => {
     <div>
       <DoctorNavbar />
 
-      <div className="p-6">
+      <div className="p-6 mt-20">
         <h1 className="text-2xl font-bold mb-4 text-blue-700">Doctor Dashboard</h1>
 
         {loading ? (

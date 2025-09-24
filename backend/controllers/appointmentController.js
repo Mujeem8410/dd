@@ -1,11 +1,14 @@
 const Appointment = require("../models/Appointment");
 const User = require("../models/User");
+const sendAppointmentEmail = require("../utils/sendConfMail");
 
 // POST /api/appointments
 exports.createAppointment = async (req, res) => {
   try {
     const { doctorId, date, time } = req.body;
     const patientId = req.user.id; // from verifyToken
+    const patient = await User.findById(patientId);
+    const doctor = await User.findById(doctorId);
 
     const newAppointment = new Appointment({
       patient: patientId,
@@ -17,6 +20,19 @@ exports.createAppointment = async (req, res) => {
 
     await newAppointment.save();
     res.status(201).json({ message: "Appointment booked successfully" });
+      setTimeout(async () => {
+      try {
+        await sendAppointmentEmail(
+          patient.email,
+          patient.name,
+          doctor.name,
+          date,
+          time
+        );
+      }catch(err){
+        console.log("error",err.message);
+      }
+  },0);
   } catch (err) {
     res.status(500).json({ message: "Failed to book appointment", error: err.message });
   }

@@ -5,6 +5,37 @@ import "../App.css";
 import Navbar from "../AuPublic/Navbar";
 import { toast } from "react-toastify";
 
+window.onload = () => {
+  const user = localStorage.getItem("user");
+  const token = localStorage.getItem("token");
+  const loginTime = localStorage.getItem("loginTime");
+  const currentPath = window.location.pathname;
+
+  // Only run this logic on the home page
+  if (currentPath === "/login") {
+    if (user && token && loginTime) {
+      
+      const now = Date.now();
+      const MAX_SESSION_DURATION =   48*60*60*1000; // 48 hours
+
+      const role = JSON.parse(user).role;
+      
+    
+
+      if (now - loginTime <= MAX_SESSION_DURATION) { 
+        // Session is still valid
+        window.location.href = `/${role}/dashboard`;
+      } else {
+        // Session expired
+        localStorage.removeItem("user");
+        localStorage.removeItem("token");
+        localStorage.removeItem("loginTime");
+        // stay on home (or redirect to login if you want)
+      }
+    }
+  }
+};
+
 
 function Login() {
   const [formData, setFormData] = useState({ email: "", password: "" });
@@ -24,6 +55,7 @@ function Login() {
       localStorage.setItem("token", res.data.token);
       localStorage.setItem("user", JSON.stringify(res.data.user));
       localStorage.setItem("role", res.data.user.role);
+      localStorage.setItem("loginTime", Date.now()); 
 
       toast.success("Login successful! ✅");
 

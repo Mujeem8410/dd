@@ -12,7 +12,9 @@ const AppointmentCard = ({ appointment, refresh }) => {
       toast.success(`Appointment ${newStatus} successfully ✅`);
       refresh(); // Re-fetch list
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to update status ❌");
+          if (!err.response?.data?.message?.toLowerCase().includes("token")){
+            toast.error(err.response?.data?.message || "Error updating appointment status");
+          } 
     }
   };
 

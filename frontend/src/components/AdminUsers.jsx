@@ -3,6 +3,8 @@ import AdminNavbar from "./AdminNavbar";
 import API from "../utils/api";
 import { toast } from "react-toastify";
 import Avatar from "./Avatar";
+import { Link } from "react-router-dom";
+import { saveAs } from "file-saver";
 
 const AdminUsers = () => {
   const [users, setUsers] = useState([]);
@@ -13,7 +15,9 @@ const AdminUsers = () => {
       const res = await API.get("/admin/users");
       setUsers(res.data);
     } catch (err) {
-      toast.error((err.response?.data?.message || err.message));
+      if (!err.response?.data?.message?.toLowerCase().includes("token"))
+        toast.error(err.response?.data?.message || err.message);
+
     }
   };
 
@@ -25,7 +29,8 @@ const AdminUsers = () => {
       fetchUsers();
       toast.success("User deleted successfully!");
     } catch (err) {
-      toast.error((err.response?.data?.message || err.message));
+      if (!err.response?.data?.message?.toLowerCase().includes("token"))
+        toast.error(err.response?.data?.message || err.message);
 
     }
   };
@@ -36,20 +41,44 @@ const AdminUsers = () => {
       toast.success(res.data.message);
       fetchUsers();
     } catch (err) {
-      toast.error((err.response?.data?.message || err.message));
+      if (!err.response?.data?.message?.toLowerCase().includes("token"))
+        toast.error(err.response?.data?.message || err.message);
     }
   };
 
   useEffect(() => {
     fetchUsers();
   }, []);
+  const handleExportUsers = async () => {
+    try {
+      const res = await API.get("/admin/export/users", {
+        responseType: "blob", // important for file download
+      });
+
+      // File ka naam set karke save
+      saveAs(res.data, "users.csv");
+    } catch (err) {
+      console.error("Export failed:", err);
+    }
+  };
 
   return (
-    <div className="mt-4">
+    <div className="mt-20">
       <AdminNavbar />
       <div className="p-6">
-        <h1 className="text-2xl font-bold text-blue-700 mb-4">Manage Users</h1>
-      
+        <div className="flex justify-between items-center ">
+          <Link to="/admin/dashboard" className="bg-blue-400 text-white px-4 py-2 rounded-md">Dashboard</Link>
+          <h1 className="text-2xl font-bold text-red-700 mb-4 mx-2">Manage Users
+
+          </h1>
+          <span className="float-right">
+            <button onClick={handleExportUsers} className="bg-blue-400 text-white px-4 py-2 rounded">
+              Export Users CSV
+            </button>
+          </span>
+
+        </div>
+
 
         <div className="overflow-x-auto">
           <table className="min-w-full border text-sm text-left mt-2">
@@ -66,38 +95,46 @@ const AdminUsers = () => {
             <tbody>
               {users.filter((u) => u.role !== "admin").map((u) => (
                 <tr key={u._id} className="border-t text-base hover:bg-blue-50">
-                  <td className="px-4 py-2 flex items-center"><span className="mr-1"><Avatar src={u.profileImage} size={35}/></span>{u.name}</td>
+                  <td className="px-4 py-2 flex items-center"><span className="mr-1"><Avatar src={u.profileImage} size={35} /></span>{u.name}</td>
                   <td className="px-4 py-2">{u.email}</td>
-                  <td className="px-4 py-2 capitalize">{u.role==="doctor"? `Doctor (${u.specialization})` : "Patient"}</td>
+                  <td className="px-4 py-2 capitalize">{u.role === "doctor" ? `Doctor (${u.specialization})` : "Patient"}</td>
                   <td className="px-4 py-2">
                     {u.role === "doctor"
                       ? u.isApproved
-                        ? "✅ Approved"
+                        ? "Approved ✅"
                         : "⏳ Pending"
                       : "Approved"}
                   </td>
                   <td className="px-4 py-2 text-center space-x-2">
-                    {u.role === "doctor" && !u.isApproved && (
-                      <button
-                        onClick={() => handleApprove(u._id)}
-                        className="bg-green-500 text-white px-2 py-1 rounded hover:bg-green-600"
-                      >
-                        Approve
-                      </button>
+                    {u.role === "doctor" ? (
+                      !u.isApproved ? (
+                        <button
+                          onClick={() => handleApprove(u._id)}
+                          className="bg-green-500 text-white px-2 py-1 rounded hover:bg-green-600"
+                        >
+                          Approve
+                        </button>
+                      ) : (
+                        <span className="text-green-600 font-semibold">Already Approved</span>
+                      )
+                    ) : (
+                      <span className="text-gray-500 font-semibold">No Need</span>
                     )}
+
+
                   </td>
-                 
+
                   <td className="px-4 py-2 text-center space-x-2">
-                     <button
+                    <button
                       onClick={() => handleDelete(u._id)}
                       className="bg-red-500 text-white px-2 py-1 rounded hover:bg-red-600"
                     >
                       Delete
                     </button>
-                    
-                    
+
+
                   </td>
-                  
+
                 </tr>
               ))}
               {users.length === 0 && (

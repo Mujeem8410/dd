@@ -13,6 +13,10 @@ import AdminAppointments from "./components/AdminAppointments";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import ForgotPassword from "./pages/ForgotPassword";
+import PatientNavbar from "./components/PatientNavbar";
+
+
+
 
 function App() {
   return (

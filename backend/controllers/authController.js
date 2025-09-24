@@ -5,6 +5,7 @@ const sendOTP = require("../utils/sendOTP");
 const Otp = require("../models/Otp");
 const jwt = require("jsonwebtoken");
 const otpStore = require("../utils/otpStore");
+const sendFpassMail = require("../utils/sendFpassMail");
 
 
 
@@ -25,7 +26,13 @@ exports.register = async (req, res) => {
     const otp = Math.floor(100000 + Math.random() * 900000).toString();
     await Otp.create({ email: email.toLowerCase(), otp });
 
-    await sendOTP(email, otp); // send mail
+    setTimeout(async () => {
+      try {
+        await sendOTP(email, otp, "User");
+      } catch (error) {
+        console.error("Error sending OTP:", error);
+      }
+    }, 0);
 
     return res.status(200).json({ message: "OTP sent to your email", email });
   } catch (err) {
@@ -47,7 +54,7 @@ exports.login = async (req, res) => {
     if (!isMatch) return res.status(401).json({ message: "Invalid credentials" });
 
     const token = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, {
-      expiresIn: "7d",
+      expiresIn: "2d",
     });
     // check approval status
     if (user.role === "doctor" && !user.isApproved) {
@@ -55,7 +62,7 @@ exports.login = async (req, res) => {
     }
 
 
-    res.status(200).json({ token, user: { id: user._id, name: user.name, role: user.role, profileImage: user.profileImage } });
+    res.status(200).json({ token, user: { id: user._id, name: user.name,email:user.email ,role: user.role, profileImage: user.profileImage } });
 
   } catch (err) {
     console.error("Login error:", err);
@@ -77,36 +84,48 @@ exports.sendForgotOTP = async (req, res) => {
 
     const otp = Math.floor(100000 + Math.random() * 900000);
     otpStore[email] = { otp, createdAt: Date.now() };
-    await sendOTP(email, otp);
+
+    setTimeout(async () => {
+
+      try {
+        await sendFpassMail(email, otp, user.name);
+
+      } catch (error) {
+        console.error("Error sending OTP:", error);
+        return res.status(500).json({ message: "Failed to send OTP", error: error.message });
+
+      }
+    })
     res.status(200).json({ message: "OTP sent to your email" });
   } catch (err) {
+    console.error("OTP send error:", err);
     res.status(500).json({ message: "Failed to send OTP", error: err.message });
   }
 };
 
 // Verify OTP and reset password
 exports.verifyForgotOTP = async (req, res) => {
-  try{
-  const { email, otp, newPassword } = req.body;
-  const entry = otpStore[email];
-  if (!entry || entry.otp != otp) {
-    return res.status(400).json({ message: "Invalid or expired OTP" });
+  try {
+    const { email, otp, newPassword } = req.body;
+    const entry = otpStore[email];
+    if (!entry || entry.otp != otp) {
+      return res.status(400).json({ message: "Invalid or expired OTP" });
+    }
+
+    const oldPassword = await User.findOne({ email }).select("password");
+    const oldp = oldPassword.password;
+    const isMatch = await bcrypt.compare(newPassword, oldp);
+
+    if (isMatch) {
+
+      return res.status(400).json({ message: "New and Old passwords cannot be the same" });
+    }
+    const hashed = await bcrypt.hash(newPassword, 10);
+    await User.findOneAndUpdate({ email }, { password: hashed });
+    delete otpStore[email];
+
+    res.status(200).json({ message: "Password reset successfully" });
   }
-
-  const oldPassword = await User.findOne({ email }).select("password");
-  const oldp = oldPassword.password;
-  const isMatch = await bcrypt.compare(newPassword, oldp);
-
-  if (isMatch) {
-
-    return res.status(400).json({ message: "New and Old passwords cannot be the same" });
-  }
-  const hashed = await bcrypt.hash(newPassword, 10);
-  await User.findOneAndUpdate({ email }, { password: hashed });
-  delete otpStore[email];
-
-  res.status(200).json({ message: "Password reset successfully" });
-}
   catch (err) {
     res.status(500).json({ message: "Failed to reset password", error: err.message });
   }

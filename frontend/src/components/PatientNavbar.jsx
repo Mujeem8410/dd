@@ -14,7 +14,7 @@ const PatientNavbar = () => {
   };
 
   return (
-    <nav className="bg-white text-white px-6 py-3 flex justify-between items-center shadow-md">
+    <nav className="bg-white text-white px-6 py-3 flex justify-between items-center shadow-md fixed w-full z-50 top-0 ">
       <h1 className="text-2xl font-bold cursor-pointer text-red-600">DocMeet - Patient Panel</h1>
        <span><UserAvatar name={JSON.parse(localStorage.getItem("user"))?.name} /></span>
       <ul className="flex gap-6 items-center">

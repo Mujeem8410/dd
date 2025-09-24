@@ -1,6 +1,8 @@
 // controllers/adminController.js
 const User = require("../models/User");
 const Appointment = require("../models/Appointment");
+const Review = require("../models/Review");
+
 
 // GET /api/admin/users
 exports.getAllUsers = async (req, res) => {
@@ -57,3 +59,81 @@ exports.approveDoctor = async (req, res) => {
     res.status(500).json({ message: "Approval failed", error: err.message });
   }
 };
+
+
+// routes/admin.js for the anaytics endpoint
+
+
+
+exports.getAnalytics  = async (req, res) => {
+  try {
+    const totalUsers = await User.countDocuments();
+    const totalDoctors = await User.countDocuments({ role: "doctor" });
+    const totalPatients = await User.countDocuments({ role: "patient" });
+    const totalAppointments = await Appointment.countDocuments();
+    const totalReviews = await Review.countDocuments();
+
+    const today = new Date().toISOString().slice(0, 10);
+    const todaysAppointments = await Appointment.countDocuments({ date: today });
+    const pendingAppointments = await Appointment.countDocuments({ status: "pending" });
+    const confirmedAppointments = await Appointment.countDocuments({ status: "confirmed" });
+
+    res.json({
+      totalUsers,
+      totalDoctors,
+      totalPatients,
+      totalAppointments,
+      totalReviews,
+      todaysAppointments,
+      pendingAppointments,
+      confirmedAppointments,
+    });
+  } catch (err) {
+    res.status(500).json({ message: "Analytics fetch failed", error: err.message });
+  }
+};
+
+
+//chartRoute 
+
+exports.getUserStats = async (req, res) => {
+  try {
+    const stats = await User.aggregate([
+      { $group: { _id: "$role", count: { $sum: 1 } } },
+    ]);
+    res.json(stats);
+  } catch (err) {
+    res.status(500).json({ message: "Failed to fetch user stats" });
+  }
+};
+
+// 2. Appointments Count by Status
+exports.getAppointmentStats = async (req, res) => {
+  try {
+    const stats = await Appointment.aggregate([
+      { $group: { _id: "$status", count: { $sum: 1 } } },
+    ]);
+    res.json(stats);
+  } catch (err) {
+    res.status(500).json({ message: "Failed to fetch appointment stats" });
+  }
+};
+
+// 3. Monthly Appointment Count
+exports.getMonthlyAppointments = async (req, res) => {
+  try {
+    const stats = await Appointment.aggregate([
+      {
+        $group: {
+          _id: { $month: { $toDate: "$createdAt" } },
+          count: { $sum: 1 },
+        },
+      },
+      { $sort: { "_id": 1 } },
+    ]);
+    res.json(stats);
+  } catch (err) {
+    res.status(500).json({ message: "Failed to fetch monthly stats" });
+  }
+}
+;

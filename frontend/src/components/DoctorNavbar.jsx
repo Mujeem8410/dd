@@ -13,7 +13,7 @@ const DoctorNavbar = () => {
   };
 
   return (
-    <nav className="bg-white text-white px-6 py-3 flex justify-between items-center shadow-md">
+    <nav className="bg-white text-white px-6 py-3 flex justify-between items-center shadow-md fixed w-full z-50 top-0">
       <h1 className="text-2xl font-bold cursor-pointer text-red-600" onClick={() => navigate("/doctor/dashboard")}>
         DocMeet - Doctor Panel
       </h1>

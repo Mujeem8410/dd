@@ -14,7 +14,7 @@ const AdminNavbar = () => {
   };
 
   return (
-    <nav className="bg-white shadow-md px-6 py-4 flex justify-between items-center fixed w-full z-50 top-0  flex-wrap">
+    <nav className="bg-white shadow-md px-6 py-4 flex justify-between items-center fixed w-full z-50 top-0  flex-wrap mb-4">
       <h1 className=" text-center md:text-2xl font-bold cursor-pointer text-red-600">DocMeet-Admin Panel</h1>
       <span><UserAvatar name={JSON.parse(localStorage.getItem("user"))?.name} /></span>
 
