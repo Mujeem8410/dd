@@ -12,13 +12,13 @@ const instance = new Razorpay({
   key_secret: process.env.RAZORPAY_KEY_SECRET,
 });
 
-// 📌 Step 1: Create Order
+
 exports.CreateOrder = async (req, res) => {
   try {
     const { amount } = req.body;
 
     const options = {
-      amount: amount * 100, // paise me convert
+      amount: amount * 100, 
       currency: "INR",
       receipt: "receipt_" + Date.now(),
     };
@@ -31,27 +31,39 @@ exports.CreateOrder = async (req, res) => {
   }
 };
 
-// 📌 Step 2: Verify Payment
+
 exports.verifyPayment = async (req, res) => {
   try {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, appointmentData } = req.body;
+    const { appointmentId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
 
-    const sign = crypto
-      .createHmac("sha256", process.env.RAZORPAY_KEY_SECRET)
-      .update(razorpay_order_id + "|" + razorpay_payment_id)
-      .digest("hex");
+    const appointment = await Appointment.findById(appointmentId);
+    if (!appointment) {
+      return res.status(404).json({ message: "Appointment not found" });
+    }
 
-    if (sign === razorpay_signature) {
-      // ✅ Payment successful -> Save appointment
-      const appointment = new Appointment(appointmentData);
+    if (appointment.paymentId) {
+      return res.status(400).json({ message: "Payment already processed" });
+    }
+
+    const crypto = require('crypto');
+    const hmac = crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET);
+    hmac.update(razorpay_order_id + "|" + razorpay_payment_id);
+    const generatedSignature = hmac.digest('hex');
+
+    if (generatedSignature === razorpay_signature) {
+      appointment.paymentId = razorpay_payment_id;
+      appointment.status = "confirmed";
       await appointment.save();
 
-      return res.json({ success: true, message: "Payment verified & appointment booked" });
+      res.json({ 
+        message: "Payment verified successfully", 
+        appointment 
+      });
     } else {
-      return res.status(400).json({ success: false, message: "Payment verification failed" });
+      res.status(400).json({ message: "Payment verification failed" });
     }
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Verification error" });
+  } catch (err) {
+    console.error("Payment verification error:", err);
+    res.status(500).json({ message: "Payment verification failed" });
   }
 };

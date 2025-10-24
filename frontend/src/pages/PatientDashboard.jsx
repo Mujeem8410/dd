@@ -12,35 +12,135 @@ const PatientDashboard = () => {
   const [doctors, setDoctors] = useState([]);
   const [showModal, setShowModal] = useState(false);
   const [selectedDoctor, setSelectedDoctor] = useState(null);
-  const [bookingData, setBookingData] = useState({ date: "", time: "" });
+  const [availableSlots, setAvailableSlots] = useState([]);
   const [history, setHistory] = useState([]);
   const [loading, setLoading] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
-
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState("");
   const [editReviewId, setEditReviewId] = useState(null);
   const [newReviewbtn, setReviewbtn] = useState(true);
-
   const [doctorReviews, setDoctorReviews] = useState({});
+
   const user = JSON.parse(localStorage.getItem("user"));
   const userId = user ? user.id : null;
+
+  const fetchAvailableSlots = async (doctorId) => {
+    try {
+      const res = await API.get(`/patient/doctor/${doctorId}/availability`);
+      setAvailableSlots(res.data.availableSlots || []);
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to fetch available slots");
+      setAvailableSlots([]);
+    }
+  };
+
+  const handleBookAppointment = async (slot) => {
+    try {
+      setLoading(true);
+      const appointmentData = {
+        doctor: selectedDoctor._id,
+        patient: userId,
+        date: slot.date,
+        time: `${slot.startTime} - ${slot.endTime}`,
+        day: slot.day,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        status: "pending"
+      };
+
+      const res = await API.post("/patient/appointments", appointmentData);
+      console.log(res.data);
+
+      toast.success("Appointment requested successfully! Waiting for doctor confirmation.");
+      setShowModal(false);
+      fetchHistory();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to book appointment");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePayment = async (appointmentId) => {
+    const appointment = history.find(a => a._id === appointmentId);
+
+    if (appointment?.paymentId) {
+      toast.info("Payment already completed for this appointment");
+      return;
+    }
+
+    const isLoaded = await loadRazorpayScript();
+    if (!isLoaded) {
+      alert("Razorpay SDK failed to load. Are you online?");
+      return;
+    }
+
+    try {
+      const { data: order } = await API.post("/payment/create-order", {
+        amount: 500, 
+        appointmentId
+      });
+
+      const options = {
+        key: import.meta.env.VITE_RAZORPAY_KEY_ID || "rzp_test_yPcX4DfRzX1mKb",
+        amount: order.amount,
+        currency: "INR",
+        name: "DocMeet",
+        description: `Appointment with Dr. ${appointment.doctor.name}`,
+        order_id: order.id,
+        handler: async (response) => {
+          try {
+            const verifyRes = await API.post("/payment/verify-payment", {
+              ...response,
+              appointmentId,
+            });
+
+            toast.success(verifyRes.data.message);
+            fetchHistory();
+          } catch (error) {
+            console.error("Payment verification error:", error);
+            toast.error("Payment verification failed");
+          }
+        },
+        prefill: {
+          name: user.name,
+          email: user.email,
+          contact: user.phone || "+919999999999",
+        },
+        theme: { color: "#3399cc" },
+        modal: {
+          ondismiss: function () {
+            toast.info("Payment cancelled");
+          }
+        }
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.open();
+    } catch (err) {
+      console.error(err);
+      toast.error("Payment initialization failed");
+    }
+  };
 
   const deleteReFetch = async () => {
     doctors.forEach(doc => {
       fetchDoctorReviews(doc._id);
     });
-  }
+  };
+
   const handleEdit = (id) => {
     const review = doctorReviews[selectedDoctor._id].find(r => r._id === id);
     if (review) {
       setRating(review.rating);
       setComment(review.comment);
-      setEditReviewId(id); // tells modal we're editing
+      setEditReviewId(id);
       setShowFeedbackModal(true);
       setReviewbtn(false);
     }
   };
+
   const handleUpdateReview = async () => {
     if (!editReviewId) {
       toast.error("No review selected to edit.");
@@ -52,7 +152,6 @@ const PatientDashboard = () => {
         rating,
         comment
       });
-
       toast.success(res.data.message);
       setShowFeedbackModal(false);
       setRating(0);
@@ -64,18 +163,15 @@ const PatientDashboard = () => {
     }
   };
 
-
   const handleDelete = async (id) => {
     try {
       const res = await API.delete(`/reviews/${id}`);
       toast.success(res.data.message);
       await deleteReFetch();
-
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to delete review" + err.message);
     }
   };
-
 
   const fetchDoctorReviews = async (doctorId) => {
     try {
@@ -83,10 +179,8 @@ const PatientDashboard = () => {
       setDoctorReviews(prev => ({ ...prev, [doctorId]: res.data }));
     } catch (err) {
       console.error("Failed to load reviews for", doctorId, err);
-      console.error("Failed to load reviews for", doctorId);
     }
   };
-
 
   const renderStars = () => {
     const stars = [];
@@ -104,9 +198,6 @@ const PatientDashboard = () => {
     return stars;
   };
 
-
-
-
   const getPatientId = () => {
     const token = localStorage.getItem("token");
     if (!token) return null;
@@ -120,7 +211,7 @@ const PatientDashboard = () => {
       setDoctors(res.data);
     } catch (err) {
       if (!err.response?.data?.message?.toLowerCase().includes("token")) {
-        toast.error(err.response?.data?.message || "Failed to fetch doctor details" + err.message);
+        toast.error(err.response?.data?.message || "Failed to fetch doctor details");
       }
     }
   };
@@ -133,7 +224,7 @@ const PatientDashboard = () => {
       setHistory(res.data);
     } catch (err) {
       if (!err.response?.data?.message?.toLowerCase().includes("token"))
-        toast.error(err.response?.data?.message || "Failed to fetch appointment history" + err.message);
+        toast.error(err.response?.data?.message || "Failed to fetch appointment history");
       setHistory([]);
     }
   };
@@ -156,7 +247,6 @@ const PatientDashboard = () => {
       await fetchDoctors();
       await fetchHistory();
     };
-
     loadInitialData();
   }, []);
 
@@ -168,7 +258,6 @@ const PatientDashboard = () => {
     }
   }, [doctors]);
 
-
   const handleSearch = (e) => {
     e.preventDefault();
     fetchDoctors();
@@ -178,7 +267,6 @@ const PatientDashboard = () => {
     <div>
       <PatientNavbar />
       <div className="p-4 flex flex-col gap-8 md:grid md:grid-cols-2 mt-20">
-        {/* Left Side - Doctor Search */}
         <div>
           <h2 className="text-2xl font-semibold mb-4">🔍 Browse Doctors</h2>
 
@@ -189,7 +277,7 @@ const PatientDashboard = () => {
               required
               onChange={(e) => setSpecialization(e.target.value)}
               placeholder="Enter specialization (e.g. cardiologist)"
-              className="md:border border-gray-300 px-4 py-2 rounded w-full "
+              className="md:border border-gray-300 px-4 py-2 rounded w-full"
             />
             <button className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition">
               Search
@@ -211,11 +299,12 @@ const PatientDashboard = () => {
                     <button
                       onClick={() => {
                         setSelectedDoctor(doc);
+                        fetchAvailableSlots(doc._id);
                         setShowModal(true);
                       }}
                       className="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700"
                     >
-                      Book Appointment
+                      View Available Slots
                     </button>
 
                     <button
@@ -229,11 +318,7 @@ const PatientDashboard = () => {
                     </button>
                   </div>
 
-                  {/* 💬 Top 3 Reviews */}
-
-
                   {doctorReviews[doc._id] && doctorReviews[doc._id].length > 0 && (
-
                     <div className="mt-2 text-sm bg-gray-100 p-2 rounded">
                       <p className="font-medium text-gray-700">Recent Reviews:</p>
                       {doctorReviews[doc._id].slice(0, 3).map((r, index) => (
@@ -257,10 +342,6 @@ const PatientDashboard = () => {
                               </button>
                             </div>
                           )}
-
-
-
-
                         </div>
                       ))}
                     </div>
@@ -271,70 +352,8 @@ const PatientDashboard = () => {
               <p>No doctors found.</p>
             )}
           </div>
-
-          {/* 🪟 Feedback Modal */}
-          {showFeedbackModal && selectedDoctor && (
-            <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-              <div className="bg-white p-6 rounded-xl shadow-lg w-full max-w-md relative">
-                <button
-                  className="absolute top-2 right-2 text-gray-500 hover:text-red-500 text-xl"
-                  onClick={() => setShowFeedbackModal(false)}
-                >
-                  ✕
-                </button>
-
-                <h3 className="text-xl font-bold mb-4 text-blue-700">
-                  Feedback for Dr. {selectedDoctor.name}
-                </h3>
-
-                <div className="mb-4 flex space-x-1">{renderStars()}</div>
-
-                <textarea
-                  rows="4"
-                  value={comment}
-                  onChange={(e) => setComment(e.target.value)}
-                  placeholder="Write your feedback here..."
-                  className="w-full border rounded p-2 mb-4"
-                />
-
-                {newReviewbtn ? <button
-                  onClick={() => {
-                    // TODO: Send rating and comment to backend
-                    API.post("/reviews/submit", {
-                      doctor: selectedDoctor._id,
-                      rating,
-                      comment,
-                    })
-                      .then((res) => {
-                        toast.success(res.data.message);
-                        setShowFeedbackModal(false);
-                        fetchDoctorReviews(selectedDoctor._id); // refresh reviews
-                        setRating(0);
-                        setComment("");
-                      })
-                      .catch((err) => {
-                        toast.error("Failed to submit feedback: " + (err.response?.data?.message || err.message));
-                      });
-                    setTimeout(() => {
-                      toast.success("Thanks for your feedback!");
-                    }, 3100);
-                    setShowFeedbackModal(false);
-                    setRating(0);
-                    setComment("");
-                  }}
-                  className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-                >
-                  Submit Feedback
-                </button>
-                  : <button className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700" onClick={handleUpdateReview}>
-                    Update Feedback
-                  </button>}
-              </div>
-            </div>
-          )}
         </div>
 
-        {/* Right Side - Appointment History */}
         <div>
           <h2 className="text-xl font-bold mb-4 text-blue-700">📝 Appointment History</h2>
 
@@ -343,26 +362,64 @@ const PatientDashboard = () => {
           ) : (
             <div className="space-y-4">
               {history.map((a) => (
-                <div
-                  key={a._id}
-                  className="bg-white border rounded-xl p-4 shadow-sm flex justify-between items-center task-card"
-                >
-                  <div>
-                    <p><strong>Doctor:</strong> Dr. {a.doctor?.name}</p>
-                    <p><strong>Date:</strong> {a.date}</p>
-                    <p><strong>Time:</strong> {a.time}</p>
-                    <p><strong>Status:</strong> {a.status}</p>
-                  </div>
+                <div key={a._id} className="bg-white border rounded-xl p-4 shadow-sm task-card">
+                  <div className="flex justify-between items-start">
+                    <div className="flex-1">
+                      <p><strong>Doctor:</strong> Dr. {a.doctor?.name}</p>
+                      <p><strong>Date:</strong> {a.date}</p>
+                      <p><strong>Time:</strong> {a.startTime} - {a.endTime}</p>
+                      <p><strong>Status:</strong>
+                        <span className={`ml-2 font-semibold ${a.status === 'confirmed' ? 'text-green-600' :
+                            a.status === 'rejected' ? 'text-red-600' :
+                              a.status === 'pending' ? 'text-yellow-600' :
+                                a.status === 'completed' ? 'text-blue-600' :
+                                  'text-gray-600'
+                          }`}>
+                          {a.status.toUpperCase()}
+                          {a.paymentId && " • PAID"}
+                        </span>
+                      </p>
+                      {a.paymentId && (
+                        <p className="text-sm text-green-600 mt-1">
+                           Payment Completed (ID: {a.paymentId.slice(-8)})
+                        </p>
+                      )}
+                    </div>
 
-                  {a.status === "pending" && (
-                    <button
-                      onClick={() => handleCancel(a._id)}
-                      className="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600 disabled:opacity-50"
-                      disabled={loading}
-                    >
-                      Cancel
-                    </button>
-                  )}
+                    <div className="flex flex-col gap-2 ml-4 mt-8 mr-2">
+                      {a.status === "pending" && (
+                        <button
+                          onClick={() => handleCancel(a._id)}
+                          className="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600 disabled:opacity-50 text-sm"
+                          disabled={loading}
+                        >
+                          Cancel
+                        </button>
+                      )}
+
+                      {a.status === "confirmed" && !a.paymentId && (
+                        <button
+                          onClick={() => handlePayment(a._id)}
+                          className="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700 text-sm"
+                        >
+                          Pay ₹500
+                        </button>
+                      )}
+
+                      {a.status === "confirmed" && a.paymentId && (
+                        <div className="text-center">
+                          <span className="text-green-600 font-semibold text-sm">✅ Paid</span>
+                          <p className="text-xs text-gray-500 mt-1">Completed</p>
+                        </div>
+                      )}
+
+                      {a.status === "completed" && (
+                        <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded text-sm">
+                          Completed
+                        </span>
+                      )}
+                    </div>
+                  </div>
                 </div>
               ))}
             </div>
@@ -370,113 +427,122 @@ const PatientDashboard = () => {
         </div>
       </div>
 
-      {/* Booking Modal */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50 transition-all duration-300">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md animate-fade-in p-6">
-
-            {/* Header */}
+      {showModal && selectedDoctor && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
             <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-t-2xl px-6 py-4 mb-6">
               <h3 className="text-xl font-semibold text-center">
-                Book Appointment with <br />
-                Dr. {selectedDoctor.name}
+                Available Slots - Dr. {selectedDoctor.name}
               </h3>
+              <p className="text-sm text-center opacity-90 mt-1">
+                {selectedDoctor.specialization}
+              </p>
             </div>
 
-            {/* Form */}
-            <div className="space-y-4">
-              <input
-                type="date"
-                name="date"
-                required
-                value={bookingData.date}
-                onChange={(e) => setBookingData({ ...bookingData, date: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-
-              />
-              <input
-                type="time"
-                name="time"
-                value={bookingData.time}
-                onChange={(e) => setBookingData({ ...bookingData, time: e.target.value })}
-                className="w-full px-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                required
-              />
+            <div className="max-h-80 overflow-y-auto">
+              {availableSlots.length > 0 ? (
+                <div className="space-y-3">
+                  {availableSlots.map((slot, index) => (
+                    <div
+                      key={index}
+                      className="flex justify-between items-center p-3 border border-gray-200 rounded-lg hover:bg-blue-50 transition"
+                    >
+                      <div className="flex-1">
+                        <p className="font-semibold text-gray-800">{slot.day}</p>
+                        <p className="text-sm text-gray-600">
+                          {slot.startTime} - {slot.endTime}
+                        </p>
+                        {slot.date && (
+                          <p className="text-xs text-gray-500">Date: {slot.date}</p>
+                        )}
+                      </div>
+                      <button
+                        onClick={() => handleBookAppointment(slot)}
+                        disabled={loading}
+                        className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 disabled:opacity-50 ml-3"
+                      >
+                        {loading ? "Booking..." : "Book"}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8">
+                  <p className="text-gray-500">No available slots found.</p>
+                  <p className="text-sm text-gray-400 mt-2">
+                    Doctor hasn't set availability or all slots are booked.
+                  </p>
+                </div>
+              )}
             </div>
 
-            {/* Buttons */}
-            <div className="flex justify-end space-x-3 mt-6">
+            <div className="flex justify-end mt-6">
               <button
                 onClick={() => setShowModal(false)}
                 className="px-4 py-2 rounded-md bg-gray-300 hover:bg-gray-400 text-gray-800 transition"
               >
-                Cancel
+                Close
               </button>
-              <button
-                onClick={async () => {
-                  const isLoaded = await loadRazorpayScript();
-                  if (!isLoaded) {
-                    alert("Razorpay SDK failed to load. Are you online?");
-                    return;
-                  }
-
-                  try {
-                    // Step 1: Create Order
-                    const { data: order } = await API.post("/payment/create-order", { amount: 1 });
-
-                    const options = {
-                      key: "rzp_test_yPcX4DfRzX1mKb", // Test Key
-                      amount: order.amount,
-                      currency: "INR",
-                      name: "DocMeet",
-                      description: "Doctor Appointment Fee",
-                      order_id: order.id,
-                      handler: async (response) => {
-                        // Step 2: Verify Payment
-                        const verifyRes = await API.post("/payment/verify-payment", {
-                          ...response,
-                          appointmentData: {
-                            doctor: selectedDoctor._id,
-                            patient: userId,
-                            date: bookingData.date,
-                            time: bookingData.time,
-                            status: "pending",
-                          },
-                        });
-
-                        toast.success(verifyRes.data.message);
-                        setShowModal(false);
-                        setBookingData({ date: "", time: "" });
-                        fetchHistory();
-                      },
-                      prefill: {
-                        name: user.name || "Test User",
-                        email: user.email || "test@example.com",
-                        contact: "+919999999999",
-                      },
-                      theme: {
-                        color: "#3399cc",
-                      },
-                    };
-
-
-                    const rzp = new window.Razorpay(options);
-                    rzp.open();
-                  } catch (err) {
-                    console.error(err);
-                    toast.error("Payment or Booking failed");
-                  }
-                }}
-                className="px-4 py-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white font-semibold transition"
-              >
-                Pay & Book
-              </button>
-
             </div>
           </div>
         </div>
       )}
 
+      {showFeedbackModal && selectedDoctor && (
+        <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
+          <div className="bg-white p-6 rounded-xl shadow-lg w-full max-w-md relative">
+            <button
+              className="absolute top-2 right-2 text-gray-500 hover:text-red-500 text-xl"
+              onClick={() => setShowFeedbackModal(false)}
+            >
+              ✕
+            </button>
+
+            <h3 className="text-xl font-bold mb-4 text-blue-700">
+              Feedback for Dr. {selectedDoctor.name}
+            </h3>
+
+            <div className="mb-4 flex space-x-1">{renderStars()}</div>
+
+            <textarea
+              rows="4"
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="Write your feedback here..."
+              className="w-full border rounded p-2 mb-4"
+            />
+
+            {newReviewbtn ?
+              <button
+                onClick={() => {
+                  API.post("/reviews/submit", {
+                    doctor: selectedDoctor._id,
+                    rating,
+                    comment,
+                  })
+                    .then((res) => {
+                      toast.success(res.data.message);
+                      setShowFeedbackModal(false);
+                      fetchDoctorReviews(selectedDoctor._id);
+                      setRating(0);
+                      setComment("");
+                    })
+                    .catch((err) => {
+                      toast.error("Failed to submit feedback: " + (err.response?.data?.message || err.message));
+                    });
+                }}
+                className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+              >
+                Submit Feedback
+              </button>
+              :
+              <button className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700" onClick={handleUpdateReview}>
+                Update Feedback
+              </button>
+            }
+          </div>
+        </div>
+      )}
     </div>
   );
 };

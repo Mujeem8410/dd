@@ -2,10 +2,10 @@ const nodemailer = require("nodemailer");
 
 const sendFpassMail = async (email, otp, userName) => {
   let transporter = nodemailer.createTransport({
-    service: "gmail", // or use smtp like 'smtp.mailtrap.io' in production
+    service: "gmail", 
     auth: {
-      user: process.env.EMAIL_USER, // e.g. yourgmail@gmail.com
-      pass: process.env.EMAIL_PASS, // App password or real one
+      user: process.env.EMAIL_USER,
+      pass: process.env.EMAIL_PASS, 
     },
   });
 

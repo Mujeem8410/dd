@@ -13,6 +13,7 @@ const DoctorDashboard = () => {
   const fetchAppointments = async () => {
     try {
       const res = await API.get("/doctor/appointments");
+    
       setLoading(true);
       setAppointments(res.data);
     } catch (err) {

@@ -57,7 +57,7 @@ function Login() {
       localStorage.setItem("role", res.data.user.role);
       localStorage.setItem("loginTime", Date.now()); 
 
-      toast.success("Login successful! ✅");
+      toast.success("Login successful!");
 
       // Redirect based on role
       if (res.data.user.role === "patient") navigate("/patient/dashboard");
@@ -65,7 +65,7 @@ function Login() {
       else if (res.data.user.role === "admin") navigate("/admin/dashboard");
 
     } catch (err) {
-      const msg = err.response?.data?.message || "Login failed ❌";
+      const msg = err.response?.data?.message || "Login failed ";
       toast.error(msg);
     }
   };

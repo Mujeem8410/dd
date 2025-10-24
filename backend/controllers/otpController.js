@@ -4,30 +4,74 @@ const bcrypt = require("bcryptjs")
 
 exports.verifyOTP = async (req, res) => {
   try {
-    const { email, otp, name, password, role, specialization } = req.body;
-    const existing = await Otp.findOne({ email: email.toLowerCase(), otp });
-    if (!existing) {
+   
+    const { email, otp, name, password, role, specialization, availability } = req.body;
+    
+
+    if (!email || !otp || !name || !password) {
+      return res.status(400).json({ message: "All fields are required" });
+    }
+
+    
+    const otpRecord = await Otp.findOne({ 
+      email: email.toLowerCase(), 
+      otp 
+    });
+
+    if (!otpRecord) {
       return res.status(400).json({ message: "Invalid or expired OTP" });
     }
 
-    // OTP is valid, delete it
-    await Otp.deleteMany({ email: email.toLowerCase() });
+    
+    if (role === "doctor") {
+      if (!specialization) {
+        return res.status(400).json({ message: "Specialization is required for doctors" });
+      }
+      if (!availability || !Array.isArray(availability) || availability.length === 0) {
+        return res.status(400).json({ message: "Availability slots are required for doctors" });
+      }
+    }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    
+    const saltRounds = 10;
+    const hashedPassword = await bcrypt.hash(password, saltRounds);
 
-    const newUser = new User({
+    
+    const userData = {
       name,
       email: email.toLowerCase(),
       password: hashedPassword,
       role,
-      specialization: role === "doctor" ? specialization : undefined,
+      ...(role === "doctor" && { 
+        specialization,
+        availability: availability 
+      })
+    };
+
+    console.log("Final User Data to Save:", userData);
+
+    
+    const user = await User.create(userData);
+
+    
+    await Otp.deleteOne({ _id: otpRecord._id });
+
+    console.log("User Created Successfully:", user);
+
+    return res.status(201).json({
+      message: "Account created successfully",
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        specialization: user.specialization,
+        availability: user.availability
+      }
     });
 
-    await newUser.save();
-
-    res.status(201).json({ message: "User verified and registered successfully" });
   } catch (err) {
-    res.status(500).json({ message: "Failed to verify OTP", error: err.message });
+    console.error("OTP verification error:", err);
+    return res.status(500).json({ message: "Error verifying OTP", error: err.message });
   }
-
 };

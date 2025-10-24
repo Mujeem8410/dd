@@ -7,6 +7,7 @@ const ProfilePage = () => {
   const [passwords, setPasswords] = useState({ current: "", newPass: "" });
   const [imageFile, setImageFile] = useState(null);
   const [preview, setPreview] = useState(null);
+  const [waiting, setWaiting] = useState(false);
 
   // ✅ Fetch user profile
   useEffect(() => {
@@ -50,15 +51,17 @@ const ProfilePage = () => {
     formData.append("image", imageFile);
 
     try {
+      setWaiting(true);
       const res = await API.put("/profile/upload-profile-pic", formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
       toast.success("Image uploaded!");
+      setWaiting(false);
       setUser(res.data);
       const userData = JSON.parse(localStorage.getItem("user"));
       userData.profileImage = res.data.profileImage;
       localStorage.setItem("user", JSON.stringify(userData));
-      
+
 
       // Update preview after upload
       setPreview(res.data.profileImage);
@@ -98,9 +101,16 @@ const ProfilePage = () => {
     }
   };
 
+
   return (
-    <div className="max-w-xl mx-auto p-6 mt-10 bg-white shadow-md rounded">
-      <h2 className="text-2xl font-bold text-blue-600 mb-6 text-center">Profile Management</h2>
+    <>
+      {waiting && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <span className="text-white text-xl">Updating Profile...</span>
+        </div>
+      )}
+      <div className="max-w-xl mx-auto p-6 mt-10 bg-white shadow-md rounded">
+        <h2 className="text-2xl font-bold text-blue-600 mb-6 text-center">Profile Management</h2>
 
       {/* Upload Profile Picture */}
       <form onSubmit={handleUploadImage} className="mt-6 space-y-4 flex flex-col items-center">
@@ -198,6 +208,7 @@ const ProfilePage = () => {
         </div>
       </form>
     </div>
+  </>
   );
 };
 

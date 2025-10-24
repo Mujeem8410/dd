@@ -10,7 +10,7 @@ const {
 
 router.use(verifyToken); // Protect all routes below
 router.get("/appointments", getDoctorAppointments);
-router.put("/appointments/:id/accept", acceptAppointment);
+router.put("/appointments/:id/confirmed", acceptAppointment);
 router.put("/appointments/:id/reject", rejectAppointment);
 router.put("/appointments/:id/completed", completedAppointment);
 

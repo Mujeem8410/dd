@@ -9,14 +9,28 @@ const userSchema = new mongoose.Schema({
     enum: ["patient", "doctor", "admin"],
     default: "patient"
   },
-  profileImage: { type: String, default: "https://images.unsplash.com/photo-1544502062-f82887f03d1c?q=80&w=959&auto=format&fit=crop&ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D" }, 
-  specialization: String, // doctor only
+  profileImage: {
+    type: String,
+    default:
+      "https://images.unsplash.com/photo-1544502062-f82887f03d1c?q=80&w=959&auto=format&fit=crop",
+  },
+  specialization: String,
+
+  
+  availability: [
+    {
+      day: { type: String }, 
+      startTime: { type: String }, 
+      endTime: { type: String },   
+    },
+  ],
+
   isApproved: {
     type: Boolean,
-    default: function() {
+    default: function () {
       return this.role === "doctor" ? false : true;
-    }
-  }
+    },
+  },
 }, { timestamps: true });
 
 module.exports = mongoose.model("User", userSchema);

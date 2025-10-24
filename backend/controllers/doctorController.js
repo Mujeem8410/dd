@@ -1,10 +1,12 @@
-// controllers/doctorController.js
+
 const Appointment = require("../models/Appointment");
 const User = require("../models/User");
+const {sendAppointmentEmail,sendRejectionEmail} = require("../utils/sendConfMail");
 
 exports.getDoctorAppointments = async (req, res) => {
   try {
-    const doctorId = req.user.id; // from token
+    const doctorId = req.user.id; 
+  
 
     const appointments = await Appointment.find({ doctor: doctorId })
       .populate("patient", "name email")
@@ -21,9 +23,21 @@ exports.acceptAppointment = async (req, res) => {
   try {
     const id = req.params.id;
 
-    const updated = await Appointment.findByIdAndUpdate(id, { status: "accepted" }, { new: true });
-
-    res.status(200).json({ message: "Appointment accepted", appointment: updated });
+    const updated = await Appointment.findByIdAndUpdate(id, { status: "confirmed" }, { new: true }).populate('patient', 'name email').populate('doctor', 'name email');
+    setTimeout(async () => {
+      try {
+          await sendAppointmentEmail(
+          updated.patient.email,
+          updated.patient.name,
+          updated.doctor.name,
+          updated.date,
+          `${updated.startTime} - ${updated.endTime}`
+        );
+      } catch(err) {
+        console.log("Email error:", err.message);
+      }
+    }, 0); 
+    res.status(200).json({ message: "Appointment confirmed", appointment: updated });
   } catch (err) {
     res.status(500).json({ message: "Error updating status" });
   }
@@ -34,7 +48,20 @@ exports.rejectAppointment = async (req, res) => {
   try {
     const id = req.params.id;
 
-    const updated = await Appointment.findByIdAndUpdate(id, { status: "rejected" }, { new: true });
+    const updated = await Appointment.findByIdAndUpdate(id, { status: "rejected" }, { new: true }).populate('patient', 'name email').populate('doctor', 'name email');
+    setTimeout(async () => {
+      try {
+          await sendRejectionEmail(
+          updated.patient.email,
+          updated.patient.name,
+          updated.doctor.name,
+          updated.date,
+          `${updated.startTime} - ${updated.endTime}`
+        );
+      } catch(err) {
+        console.log("Email error:", err.message);
+      }
+    }, 0);
 
     res.status(200).json({ message: "Appointment rejected", appointment: updated });
   } catch (err) {
