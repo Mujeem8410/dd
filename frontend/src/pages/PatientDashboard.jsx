@@ -5,7 +5,7 @@ import API from "../utils/api";
 import "./common.css"
 import { toast } from "react-toastify";
 import Avatar from "../components/Avatar";
-import { loadRazorpayScript } from "../utils/loadRazorpay";
+import AIRecommendation from "../components/AIRecommendation";
 
 const PatientDashboard = () => {
   const [specialization, setSpecialization] = useState("");
@@ -21,9 +21,79 @@ const PatientDashboard = () => {
   const [editReviewId, setEditReviewId] = useState(null);
   const [newReviewbtn, setReviewbtn] = useState(true);
   const [doctorReviews, setDoctorReviews] = useState({});
+  const [showAIRecommendation, setShowAIRecommendation] = useState(false);
+  const [showChatbot, setShowChatbot] = useState(false);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [userMessage, setUserMessage] = useState("");
 
   const user = JSON.parse(localStorage.getItem("user"));
   const userId = user ? user.id : null;
+
+  // AI Recommendation handler
+  const handleAIRecommendation = (recommendedDoctors) => {
+    setDoctors(recommendedDoctors);
+    setShowAIRecommendation(true);
+  };
+
+  // Reset to all doctors
+  const resetToAllDoctors = () => {
+    setSpecialization("");
+    fetchDoctors();
+    setShowAIRecommendation(false);
+  };
+
+  // AI Chatbot functionality
+  const handleSendMessage = async () => {
+    if (!userMessage.trim()) return;
+
+    const newMessage = { text: userMessage, sender: 'user' };
+    setChatMessages(prev => [...prev, newMessage]);
+    setUserMessage("");
+
+    try {
+      setLoading(true);
+      const res = await API.post("/chat/ai-chat", { message: userMessage });
+      
+      const aiResponse = { 
+        text: res.data.response, 
+        sender: 'ai',
+        timestamp: new Date().toLocaleTimeString()
+      };
+      setChatMessages(prev => [...prev, aiResponse]);
+    } catch (err) {
+      console.error("AI Chatbot error:", err);
+      const errorMessage = { 
+        text: "Sorry, I'm having trouble responding. Please try again.", 
+        sender: 'ai',
+        timestamp: new Date().toLocaleTimeString()
+      };
+      setChatMessages(prev => [...prev, errorMessage]);
+      toast.error("Failed to get AI response");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleKeyPress = (e) => {
+    if (e.key === 'Enter') {
+      handleSendMessage();
+    }
+  };
+
+  const loadRazorpayScript = () => {
+    return new Promise((resolve) => {
+      if (window.Razorpay) {
+        resolve(true);
+        return;
+      }
+
+      const script = document.createElement("script");
+      script.src = "https://checkout.razorpay.com/v1/checkout.js";
+      script.onload = () => resolve(true);
+      script.onerror = () => resolve(false);
+      document.body.appendChild(script);
+    });
+  };
 
   const fetchAvailableSlots = async (doctorId) => {
     try {
@@ -131,7 +201,7 @@ const PatientDashboard = () => {
   };
 
   const handleEdit = (id) => {
-    const review = doctorReviews[selectedDoctor._id].find(r => r._id === id);
+    const review = doctorReviews[selectedDoctor._id]?.find(r => r._id === id);
     if (review) {
       setRating(review.rating);
       setComment(review.comment);
@@ -266,23 +336,66 @@ const PatientDashboard = () => {
   return (
     <div>
       <PatientNavbar />
+      
       <div className="p-4 flex flex-col gap-8 md:grid md:grid-cols-2 mt-20">
+        {/* Left Side - Doctor Search */}
         <div>
-          <h2 className="text-2xl font-semibold mb-4">🔍 Browse Doctors</h2>
-
-          <form onSubmit={handleSearch} className="mb-6 flex space-x-4">
-            <input
-              type="text"
-              value={specialization}
-              required
-              onChange={(e) => setSpecialization(e.target.value)}
-              placeholder="Enter specialization (e.g. cardiologist)"
-              className="md:border border-gray-300 px-4 py-2 rounded w-full"
-            />
-            <button className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition">
-              Search
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-2xl font-semibold">🔍 Browse Doctors</h2>
+            
+            
+            {/* AI Recommendation Toggle Button */}
+            <button
+              onClick={() => {
+                if (showAIRecommendation) {
+                  resetToAllDoctors();
+                }
+                setShowAIRecommendation(!showAIRecommendation);
+              }}
+              className={`px-4 py-2 rounded-lg transition ${
+                showAIRecommendation 
+                  ? 'bg-gray-600 text-white hover:bg-gray-700' 
+                  : 'bg-green-600 text-white hover:bg-green-700'
+              }`}
+            >
+              {showAIRecommendation ? '🔍 Show All Doctors' : '🤖 AI Recommendation'}
             </button>
-          </form>
+          </div>
+
+          {/* AI Recommendation Banner */}
+          {showAIRecommendation && (
+            <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+              <p className="text-green-700 font-semibold">
+                🧠 AI Recommended Doctors based on your symptoms
+              </p>
+            </div>
+          )}
+
+          {/* AI Recommendation Component */}
+          {showAIRecommendation && (
+            <AIRecommendation onDoctorsFound={handleAIRecommendation} />
+          )}
+
+          {/* Normal Search Form - Only show when AI is off */}
+          {!showAIRecommendation && (
+            <form onSubmit={handleSearch} className="mb-6 flex space-x-4">
+              <input
+                type="text"
+                value={specialization}
+                onChange={(e) => setSpecialization(e.target.value)}
+                placeholder="Enter specialization (e.g. cardiologist)"
+                className="md:border border-gray-300 px-4 py-2 rounded w-full"
+              />
+              <button 
+                type="submit"
+                className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition"
+              >
+                Search
+              </button>
+            </form>
+          )}
+
+          {/* Doctors List */}
           <div className="grid gap-4">
             {doctors.length > 0 ? (
               doctors.map((doc) => (
@@ -294,6 +407,9 @@ const PatientDashboard = () => {
                     Dr. {doc.name}
                   </h3>
                   <p className="text-gray-600 font-semibold mt-3">Specialization: {doc.specialization || "N/A"}</p>
+                  {doc.rating && (
+                    <p className="text-gray-600">Rating: ⭐ {doc.rating}/5</p>
+                  )}
 
                   <div className="flex gap-2 mt-2">
                     <button
@@ -349,16 +465,22 @@ const PatientDashboard = () => {
                 </div>
               ))
             ) : (
-              <p>No doctors found.</p>
+              <p className="text-gray-500 text-center py-8">
+                {showAIRecommendation 
+                  ? "No AI recommended doctors found. Try describing different symptoms." 
+                  : "No doctors found. Try searching with different specialization."
+                }
+              </p>
             )}
           </div>
         </div>
 
+        {/* Right Side - Appointment History */}
         <div>
           <h2 className="text-xl font-bold mb-4 text-blue-700">📝 Appointment History</h2>
 
           {history.length === 0 ? (
-            <p>No appointments found.</p>
+            <p className="text-gray-500">No appointments found.</p>
           ) : (
             <div className="space-y-4">
               {history.map((a) => (
@@ -408,7 +530,7 @@ const PatientDashboard = () => {
 
                       {a.status === "confirmed" && a.paymentId && (
                         <div className="text-center">
-                          <span className="text-green-600 font-semibold text-sm">✅ Paid</span>
+                          <span className="text-green-600 font-semibold text-sm">Paid</span>
                           <p className="text-xs text-gray-500 mt-1">Completed</p>
                         </div>
                       )}
@@ -427,6 +549,103 @@ const PatientDashboard = () => {
         </div>
       </div>
 
+      {/* AI Chatbot Floating Button */}
+      <div className="fixed bottom-6 right-6 z-40">
+        <button
+          onClick={() => setShowChatbot(true)}
+          className="bg-blue-600 text-white p-4 rounded-full shadow-lg hover:bg-blue-700 transition-all duration-300 flex items-center justify-center"
+          style={{ width: '60px', height: '60px' }}
+        >
+          <span className="text-xl">🤖</span>
+        </button>
+      </div>
+
+      {/* AI Chatbot Modal */}
+      {showChatbot && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50 ">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4">
+            <div className="bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-t-2xl px-6 py-4">
+              <div className="flex justify-between items-center">
+                <h3 className="text-xl font-semibold">AI Health Assistant</h3>
+                <button
+                  onClick={() => setShowChatbot(false)}
+                  className="text-white hover:text-gray-200 text-xl"
+                >
+                  ✕
+                </button>
+              </div>
+              <p className="text-sm opacity-90 mt-1">Ask me anything about health or doctors</p>
+            </div>
+
+            <div className="p-4 max-h-80 overflow-y-auto">
+              {chatMessages.length === 0 ? (
+                <div className="text-center text-gray-500 py-8">
+                  <p>Hello! I'm your AI health assistant.</p>
+                  <p className="text-sm mt-2">Ask me about symptoms, doctors, or health advice.</p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {chatMessages.map((msg, index) => (
+                    <div
+                      key={index}
+                      className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+                    >
+                      <div
+                        className={`max-w-xs lg:max-w-md px-4 py-2 rounded-2xl ${
+                          msg.sender === 'user'
+                            ? 'bg-blue-600 text-white rounded-br-none'
+                            : 'bg-gray-200 text-gray-800 rounded-bl-none'
+                        }`}
+                      >
+                        <p className="text-sm">{msg.text}</p>
+                        {msg.timestamp && (
+                          <p className="text-xs opacity-70 mt-1 text-right">
+                            {msg.timestamp}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                  {loading && (
+                    <div className="flex justify-start">
+                      <div className="bg-gray-200 text-gray-800 px-4 py-2 rounded-2xl rounded-bl-none">
+                        <div className="flex space-x-1">
+                          <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce"></div>
+                          <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
+                          <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '0.4s' }}></div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="p-4 border-t">
+              <div className="flex space-x-2">
+                <input
+                  type="text"
+                  value={userMessage}
+                  onChange={(e) => setUserMessage(e.target.value)}
+                  onKeyPress={handleKeyPress}
+                  placeholder="Type your health question..."
+                  className="flex-1 border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  disabled={loading}
+                />
+                <button
+                  onClick={handleSendMessage}
+                  disabled={loading || !userMessage.trim()}
+                  className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Send
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Available Slots Modal */}
       {showModal && selectedDoctor && (
         <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
@@ -488,6 +707,7 @@ const PatientDashboard = () => {
         </div>
       )}
 
+      {/* Feedback Modal */}
       {showFeedbackModal && selectedDoctor && (
         <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
           <div className="bg-white p-6 rounded-xl shadow-lg w-full max-w-md relative">

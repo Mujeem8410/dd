@@ -11,6 +11,7 @@ const reviewRoutes = require("./routes/reviewRoutes");
 const payment  = require("./routes/paymentRoutes")
 const bodyParser = require("body-parser");
 const exportController = require("./routes/adminExportRoutes")
+const chatRoutes = require("./routes/chatRoutes");  
 
 
 const morgan = require('morgan');
@@ -42,13 +43,14 @@ process.on("unhandledRejection", (err) => {
 
 app.use("/api", authRoutes);
 app.use("/api/admin/export",exportController)
-
+app.use("/api/chat",chatRoutes);
 app.use("/api/reviews", reviewRoutes);
 app.use("/api/profile", profileRoutes);
 app.use("/api/doctor", doctorRoutes);
 app.use("/api/patient", appointmentRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/payment",payment)
+
 
 
 const PORT = process.env.PORT || 5000;
