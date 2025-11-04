@@ -116,7 +116,7 @@ exports.getPatientHistory = async (req, res) => {
     const patientId = req.params.id;
 
     const history = await Appointment.find({ patient: patientId })
-      .populate("doctor", "name email specialization")
+      .populate("doctor", "name email specialization clinicName consultationFee")
       .sort({ createdAt: -1 });
 
     res.status(200).json(history);

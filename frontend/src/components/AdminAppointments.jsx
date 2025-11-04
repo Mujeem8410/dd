@@ -4,6 +4,7 @@ import API from "../utils/api";
 import { toast } from "react-toastify"; 
 import { Link } from "react-router-dom";
 import { saveAs } from "file-saver";
+import Footer from "../components/Footer";
 
 
 const AdminAppointments = () => {
@@ -84,7 +85,7 @@ const AdminAppointments = () => {
           </table>
         </div>
       </div>
-      
+      <Footer />
     </div>
   );
 };

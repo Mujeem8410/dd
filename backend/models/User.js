@@ -4,6 +4,7 @@ const userSchema = new mongoose.Schema({
   name: String,
   email: { type: String, unique: true },
   password: String,
+  mobile: String,
   role: {
     type: String,
     enum: ["patient", "doctor", "admin"],
@@ -11,11 +12,20 @@ const userSchema = new mongoose.Schema({
   },
   profileImage: {
     type: String,
-    default:
-      "https://images.unsplash.com/photo-1544502062-f82887f03d1c?q=80&w=959&auto=format&fit=crop",
+    default: "https://images.unsplash.com/photo-1544502062-f82887f03d1c?q=80&w=959&auto=format&fit=crop",
   },
   specialization: String,
-
+  
+  clinicName: String,
+  clinicAddress: String,
+  city: String,
+  pincode: String,
+  phone: String,
+  experience: String,
+  qualification: String,
+  consultationFee: {
+    type: Number,
+  },
   
   availability: [
     {

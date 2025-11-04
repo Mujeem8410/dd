@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import API from "../utils/api";
 import { toast } from "react-toastify";
+import Footer from "../components/Footer";
 
 const ProfilePage = () => {
   const [user, setUser] = useState({ name: "", email: "" });
@@ -208,6 +209,7 @@ const ProfilePage = () => {
         </div>
       </form>
     </div>
+    <Footer />
   </>
   );
 };

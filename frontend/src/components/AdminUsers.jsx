@@ -5,7 +5,7 @@ import { toast } from "react-toastify";
 import Avatar from "./Avatar";
 import { Link } from "react-router-dom";
 import { saveAs } from "file-saver";
-
+import Footer from "./Footer";
 const AdminUsers = () => {
   const [users, setUsers] = useState([]);
 
@@ -148,6 +148,7 @@ const AdminUsers = () => {
           </table>
         </div>
       </div>
+      <Footer />
     </div>
   );
 };

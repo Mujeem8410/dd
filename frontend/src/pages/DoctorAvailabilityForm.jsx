@@ -44,7 +44,7 @@ function DoctorAvailabilityForm({ onSave }) {
   };
 
   return (
-    <div className="bg-white p-4 border border-gray-200 rounded mt-4">
+    <div className="bg-white p-2 border border-gray-200 rounded mt-4">
       <h2 className="text-lg font-semibold text-blue-700 mb-3">🕒 Set Your Availability</h2>
       
       {availability.length === 0 ? (
@@ -55,7 +55,7 @@ function DoctorAvailabilityForm({ onSave }) {
             <select
               value={slot.day}
               onChange={(e) => handleChange(index, "day", e.target.value)}
-              className="border p-2 rounded flex-1"
+              className="border p-2 rounded flex-1 w-28"
               required
             >
               <option value="">Select Day</option>
@@ -70,7 +70,7 @@ function DoctorAvailabilityForm({ onSave }) {
               type="time"
               value={slot.startTime}
               onChange={(e) => handleChange(index, "startTime", e.target.value)}
-              className="border p-2 rounded flex-1"
+              className="border p-1 rounded flex-1 w-32"
               required
             />
 
@@ -80,7 +80,7 @@ function DoctorAvailabilityForm({ onSave }) {
               type="time"
               value={slot.endTime}
               onChange={(e) => handleChange(index, "endTime", e.target.value)}
-              className="border p-2 rounded flex-1"
+              className="border p-1 rounded flex-1"
               required
             />
 

@@ -73,7 +73,7 @@ exports.login = async (req, res) => {
     }
 
 
-    res.status(200).json({ token, user: { id: user._id, name: user.name,email:user.email ,role: user.role, profileImage: user.profileImage } });
+    res.status(200).json({ token, user: { id: user._id, name: user.name,email:user.email ,role: user.role, profileImage: user.profileImage,mobile:user.mobile } });
 
   } catch (err) {
     console.error("Login error:", err);

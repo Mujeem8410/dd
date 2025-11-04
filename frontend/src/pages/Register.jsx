@@ -8,14 +8,24 @@ function Register() {
   const [formData, setFormData] = useState({ 
     name: "", 
     email: "", 
+    mobile: "",
     password: "", 
     role: "patient", 
-    specialization: '' 
-    // ✅ availability yahan se hata do
+    specialization: '',
+ 
+    clinicName: "",
+    clinicAddress: "",
+    city: "",
+    pincode: "",
+    phone: "",
+    experience: "",
+    qualification: "",
+    consultationFee: 500
   });
+  
   const [step, setStep] = useState(1); 
   const [otp, setOtp] = useState("");
-  const [availability, setAvailability] = useState([]); // ✅ Yehi actual availability hai
+  const [availability, setAvailability] = useState([]);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -29,19 +39,26 @@ function Register() {
   const handleRegister = async (e) => {
     e.preventDefault();
     
-    // Validate doctor availability
-    if (formData.role === "doctor" && availability.length === 0) {
-      toast.error("Please set your availability times");
-      return;
+    // Validate doctor required fields
+    if (formData.role === "doctor") {
+      if (availability.length === 0) {
+        toast.error("Please set your availability times");
+        return;
+      }
+      if (!formData.clinicName || !formData.clinicAddress || !formData.city || !formData.pincode) {
+        toast.error("Please fill all clinic details");
+        return;
+      }
     }
 
     try {
       const registrationData = {
         ...formData,
-        ...(formData.role === "doctor" && { availability }) // ✅ Yahan se bhej rahe ho
+        ...(formData.role === "doctor" && { 
+          availability,
+          consultationFee: Number(formData.consultationFee) || 500
+        })
       };
-
-      console.log("Register Data:", registrationData); // Debug
 
       const res = await API.post("/register", registrationData);
       if (res.status === 200) {
@@ -56,18 +73,26 @@ function Register() {
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
     try {
-      // ✅ YAHAN CHANGE KARO - formData.availability ki jagah availability use karo
       const verificationData = {
         email: formData.email,
         otp,
         name: formData.name,
+        mobile: formData.mobile,
         password: formData.password,
         role: formData.role,
         specialization: formData.specialization,
-        availability: formData.role === "doctor" ? availability : []
+        availability: formData.role === "doctor" ? availability : [],
+        ...(formData.role === "doctor" && {
+          clinicName: formData.clinicName,
+          clinicAddress: formData.clinicAddress,
+          city: formData.city,
+          pincode: formData.pincode,
+          phone: formData.phone,
+          experience: formData.experience,
+          qualification: formData.qualification,
+          consultationFee: Number(formData.consultationFee) || 500
+        })
       };
-
-      console.log("Verify OTP Data:", verificationData); 
 
       const res = await API.post("/verifyOTP", verificationData);
 
@@ -94,7 +119,7 @@ function Register() {
           <form onSubmit={handleRegister} className="space-y-4">
             <input 
               name="name" 
-              placeholder="Name" 
+              placeholder="Full Name" 
               onChange={handleChange} 
               className="w-full border p-2 rounded" 
               required 
@@ -102,6 +127,13 @@ function Register() {
             <input 
               name="email" 
               placeholder="Email" 
+              onChange={handleChange} 
+              className="w-full border p-2 rounded" 
+              required 
+            />
+            <input 
+              name="mobile" 
+              placeholder="Mobile Number" 
               onChange={handleChange} 
               className="w-full border p-2 rounded" 
               required 
@@ -127,41 +159,127 @@ function Register() {
 
             {formData.role === "doctor" && (
               <>
-                <input
-                  type="text"
-                  name="specialization"
-                  value={formData.specialization}
-                  onChange={handleChange}
-                  className="w-full border p-2 rounded"
-                  placeholder="Specialization"
-                  required
-                />
-                
-                {/* Doctor Availability Component */}
-                <DoctorAvailabilityForm onSave={handleAvailabilitySave} />
-                
-                {/* Show saved availability summary */}
-                {availability.length > 0 && (
-                  <div className="mt-4 p-3 bg-blue-50 rounded border border-blue-200">
-                    <h3 className="font-semibold text-blue-800 mb-2">
-                       Availability Set ({availability.length} slot(s))
-                    </h3>
-                    <div className="text-sm text-blue-600">
-                      {availability.map((slot, index) => (
-                        <div key={index} className="flex justify-between">
-                          <span>{slot.day}</span>
-                          <span>{slot.startTime} - {slot.endTime}</span>
-                        </div>
-                      ))}
-                    </div>
+                {/* Professional Details */}
+                <div className="border-t pt-4">
+                  <h3 className="font-semibold text-blue-700 mb-3">Professional Details</h3>
+                  <input
+                    type="text"
+                    name="specialization"
+                    value={formData.specialization}
+                    onChange={handleChange}
+                    className="w-full border p-2 rounded mb-3"
+                    placeholder="Specialization (e.g. Cardiologist)"
+                    required
+                  />
+                  <input
+                    type="text"
+                    name="qualification"
+                    value={formData.qualification}
+                    onChange={handleChange}
+                    className="w-full border p-2 rounded mb-3"
+                    placeholder="Qualification (e.g. MBBS, MD)"
+                    required
+                  />
+                  <input
+                    type="text"
+                    name="experience"
+                    value={formData.experience}
+                    onChange={handleChange}
+                    className="w-full border p-2 rounded mb-3"
+                    placeholder="Experience (e.g. 5 years)"
+                    required
+                  />
+                </div>
+
+                {/* Clinic Details */}
+                <div className="border-t pt-4">
+                  <h3 className="font-semibold text-blue-700 mb-3">Clinic Details</h3>
+                  <input
+                    type="text"
+                    name="clinicName"
+                    value={formData.clinicName}
+                    onChange={handleChange}
+                    className="w-full border p-2 rounded mb-3"
+                    placeholder="Clinic/Hospital Name"
+                    required
+                  />
+                  <textarea
+                    name="clinicAddress"
+                    value={formData.clinicAddress}
+                    onChange={handleChange}
+                    className="w-full border p-2 rounded mb-3"
+                    placeholder="Full Clinic Address"
+                    rows="3"
+                    required
+                  />
+                  <div className="grid grid-cols-2 gap-3 mb-3">
+                    <input
+                      type="text"
+                      name="city"
+                      value={formData.city}
+                      onChange={handleChange}
+                      className="border p-2 rounded"
+                      placeholder="City"
+                      required
+                    />
+                    <input
+                      type="text"
+                      name="pincode"
+                      value={formData.pincode}
+                      onChange={handleChange}
+                      className="border p-2 rounded"
+                      placeholder="Pincode"
+                      required
+                    />
                   </div>
-                )}
+                  <input
+                    type="text"
+                    name="phone"
+                    value={formData.phone}
+                    onChange={handleChange}
+                    className="w-full border p-2 rounded mb-3"
+                    placeholder="Clinic Phone Number"
+                    required
+                  />
+                  <input
+                    type="number"
+                    name="consultationFee"
+                    value={formData.consultationFee}
+                    onChange={handleChange}
+                    className="w-full border p-2 rounded"
+                    placeholder="Consultation Fee (₹)"
+                    min="0"
+                    required
+                  />
+                </div>
+
+                {/* Availability */}
+                <div className="border-t pt-4">
+                  <h3 className="font-semibold text-blue-700 mb-3">Clinic Availability</h3>
+                  <DoctorAvailabilityForm onSave={handleAvailabilitySave} />
+                  
+                  {availability.length > 0 && (
+                    <div className="mt-4 p-3 bg-blue-50 rounded border border-blue-200">
+                      <h3 className="font-semibold text-blue-800 mb-2">
+                        Availability Set ({availability.length} slot(s))
+                      </h3>
+                      <div className="text-sm text-blue-600">
+                        {availability.map((slot, index) => (
+                          <div key={index} className="flex justify-between">
+                            <span>{slot.day}</span>
+                            <span>{slot.startTime} - {slot.endTime}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
               </>
             )}
 
             <button 
               type="submit" 
-              className="w-full bg-blue-600 text-white p-2 rounded hover:bg-blue-700 transition duration-200"
+              className="w-full bg-blue-600 text-white p-2 rounded hover:bg-blue-700 transition duration-200 mt-4"
             >
               Register
             </button>

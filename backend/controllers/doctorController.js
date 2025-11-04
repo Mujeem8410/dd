@@ -23,13 +23,20 @@ exports.acceptAppointment = async (req, res) => {
   try {
     const id = req.params.id;
 
-    const updated = await Appointment.findByIdAndUpdate(id, { status: "confirmed" }, { new: true }).populate('patient', 'name email').populate('doctor', 'name email');
+    const updated = await Appointment.findByIdAndUpdate(id, { status: "confirmed" }, { new: true }).populate('patient', 'name email').populate('doctor', 'name email clinicName clinicAddress specialization pincode city phone qualification');
     setTimeout(async () => {
       try {
           await sendAppointmentEmail(
           updated.patient.email,
           updated.patient.name,
           updated.doctor.name,
+          updated.doctor.clinicName,
+          updated.doctor.clinicAddress,
+          updated.doctor.specialization,
+          updated.doctor.pincode,
+          updated.doctor.city,
+          updated.doctor.phone,
+          updated.doctor.qualification,
           updated.date,
           `${updated.startTime} - ${updated.endTime}`
         );
@@ -48,13 +55,20 @@ exports.rejectAppointment = async (req, res) => {
   try {
     const id = req.params.id;
 
-    const updated = await Appointment.findByIdAndUpdate(id, { status: "rejected" }, { new: true }).populate('patient', 'name email').populate('doctor', 'name email');
+    const updated = await Appointment.findByIdAndUpdate(id, { status: "rejected" }, { new: true }).populate('patient', 'name email').populate('doctor', 'name email clinicAddress clinicName specialization pincode city phone qualification');
     setTimeout(async () => {
       try {
           await sendRejectionEmail(
           updated.patient.email,
           updated.patient.name,
           updated.doctor.name,
+          updated.doctor.clinicName,
+          updated.doctor.clinicAddress,
+          updated.doctor.specialization,
+          updated.doctor.pincode,
+          updated.doctor.city,
+          updated.doctor.phone,
+          updated.doctor.qualification,
           updated.date,
           `${updated.startTime} - ${updated.endTime}`
         );

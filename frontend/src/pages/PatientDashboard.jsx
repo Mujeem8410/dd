@@ -6,6 +6,7 @@ import "./common.css"
 import { toast } from "react-toastify";
 import Avatar from "../components/Avatar";
 import AIRecommendation from "../components/AIRecommendation";
+import Footer from "../components/Footer";
 
 const PatientDashboard = () => {
   const [specialization, setSpecialization] = useState("");
@@ -121,10 +122,10 @@ const PatientDashboard = () => {
       };
 
       const res = await API.post("/patient/appointments", appointmentData);
-      
+
       // Immediately ask for 30% advance payment
       await handleAdvancePayment(res.data.appointment._id);
-      
+
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to book appointment");
     } finally {
@@ -141,8 +142,13 @@ const PatientDashboard = () => {
     }
 
     try {
+     
+      const fee = selectedDoctor?.consultationFee ? Number(selectedDoctor.consultationFee) : 500;
+      const advancePercent = 0.3;
+      const advanceAmount = Math.round(fee * advancePercent); 
+
       const { data: order } = await API.post("/payment/create-order", {
-        amount: 150, // 30% of 500
+        amount: advanceAmount, 
         appointmentId,
         paymentType: "advance"
       });
@@ -173,7 +179,7 @@ const PatientDashboard = () => {
         prefill: {
           name: user.name,
           email: user.email,
-          contact: user.phone || "+919999999999",
+          contact: user.mobile || "+919999999999",
         },
         theme: { color: "#3399cc" },
         modal: {
@@ -192,13 +198,17 @@ const PatientDashboard = () => {
   };
 
   // 70% Balance Payment (₹350)
-  const handleBalancePayment = async (appointmentId) => {
+  const handleBalancePayment = async (appointmentId,balance) => {
     const appointment = history.find(a => a._id === appointmentId);
+
 
     if (!appointment) {
       toast.error("Appointment not found");
       return;
     }
+ 
+     console.log("Appointment Fee for Balance Payment:", balance)
+     
 
     const isLoaded = await loadRazorpayScript();
     if (!isLoaded) {
@@ -208,7 +218,7 @@ const PatientDashboard = () => {
 
     try {
       const { data: order } = await API.post("/payment/create-order", {
-        amount: 350, // 70% of 500
+        amount: balance, 
         appointmentId,
         paymentType: "balance"
       });
@@ -238,7 +248,7 @@ const PatientDashboard = () => {
         prefill: {
           name: user.name,
           email: user.email,
-          contact: user.phone || "+919999999999",
+          contact: user.mobile || "+919999999999",
         },
         theme: { color: "#ff6b35" },
         modal: {
@@ -456,7 +466,7 @@ const PatientDashboard = () => {
           )}
 
           {/* Doctors List */}
-          <div className="grid gap-4">
+          <div className="grid gap-4 ">
             {doctors.length > 0 ? (
               doctors.map((doc) => {
                 const reviews = doctorReviews[doc._id] || [];
@@ -479,6 +489,23 @@ const PatientDashboard = () => {
                       )}
                     </h3>
                     <p className="text-gray-600 font-semibold mt-3">Specialization: {doc.specialization || "N/A"}</p>
+                    <p className="text-sm text-gray-600">
+                      <strong>Clinic:</strong> {doc.clinicName}
+                    </p>
+                    <p className="text-sm text-gray-600">
+                      <strong>Address:</strong> {doc.clinicAddress}, {doc.city}
+                    </p>
+                    <p className="text-sm text-gray-600">
+                      <strong>Experience:</strong> {doc.experience}
+                    </p>
+                    <p className="text-sm text-gray-600">
+                      <strong>Fee:</strong> ₹{doc.consultationFee}
+                    </p>
+                    
+                    {/* Mobile-only: show 30% advance amount */}
+                    <p className="text-sm text-gray-600 block md:hidden">
+                      <strong>Advance (30%):</strong> ₹{Math.round((doc.consultationFee || 500) * 0.3)}
+                    </p>
 
                     <div className="flex gap-2 mt-2">
                       <button
@@ -553,21 +580,27 @@ const PatientDashboard = () => {
             <p className="text-gray-500">No appointments found.</p>
           ) : (
             <div className="space-y-4">
-              {history.map((a) => (
+              {history.map((a) => {
+                console.log("Appointment Data:", a);
+                const fee = a.doctor?.consultationFee;
+                console.log("Appointment Fee:", fee);
+                const advance = Math.round(fee * 0.3);
+                const balance = fee - advance;
+                return (
                 <div key={a._id} className="bg-white border rounded-xl p-4 shadow-sm task-card">
                   <div className="flex justify-between items-start">
                     <div className="flex-1">
                       <p><strong>Doctor:</strong> Dr. {a.doctor?.name}</p>
                       <p><strong>Date:</strong> {a.date}</p>
                       <p><strong>Time:</strong> {a.startTime} - {a.endTime}</p>
+                      <p><strong>Clinic:</strong> {a.doctor?.clinicName}</p>
                       <p><strong>Status:</strong>
-                        <span className={`ml-2 font-semibold ${
-                          a.status === 'confirmed' ? 'text-green-600' : 
-                          a.status === 'rejected' ? 'text-red-600' : 
-                          a.status === 'pending' ? 'text-yellow-600' : 
-                          a.status === 'completed' ? 'text-blue-600' : 
-                          'text-gray-600'
-                        }`}>
+                        <span className={`ml-2 font-semibold ${a.status === 'confirmed' ? 'text-green-600' :
+                            a.status === 'rejected' ? 'text-red-600' :
+                              a.status === 'pending' ? 'text-yellow-600' :
+                                a.status === 'completed' ? 'text-blue-600' :
+                                  'text-gray-600'
+                          }`}>
                           {a.status.toUpperCase()}
                           {/* Payment Status Display */}
                           {a.paymentId && a.status === 'pending' && (
@@ -581,23 +614,23 @@ const PatientDashboard = () => {
                           )}
                         </span>
                       </p>
-                      
+
                       {/* Payment Information */}
                       {a.paymentId && (
                         <div className="mt-2 text-sm">
                           {a.status === 'pending' && (
                             <p className="text-orange-600">
-                               30% Advance Paid (₹150) • Waiting for doctor confirmation
+                              30% Advance Paid (₹{advance}) • Waiting for doctor confirmation
                             </p>
                           )}
                           {a.status === 'confirmed' && (
                             <p className="text-orange-600">
-                               30% Advance Paid (₹150) • Pay 70% balance to complete
+                              30% Advance Paid (₹{advance}) • Pay {Math.round(100 * (balance / fee))}% ({`₹${balance}`}) balance to complete
                             </p>
                           )}
                           {a.status === 'completed' && (
                             <p className="text-green-600">
-                               100% Payment Completed (₹500) • Appointment finished
+                              100% Payment Completed (₹{fee}) • Appointment finished
                             </p>
                           )}
                         </div>
@@ -627,7 +660,7 @@ const PatientDashboard = () => {
                       {/* Confirmed + Advance Paid = Pay Balance */}
                       {a.status === "confirmed" && a.paymentId && (
                         <button
-                          onClick={() => handleBalancePayment(a._id)}
+                          onClick={() => handleBalancePayment(a._id,balance)}
                           className="bg-orange-600 text-white px-3 py-1 rounded hover:bg-orange-700 text-sm"
                         >
                           Pay 70% Balance
@@ -652,7 +685,8 @@ const PatientDashboard = () => {
                     </div>
                   </div>
                 </div>
-              ))}
+              );
+            })}
             </div>
           )}
         </div>
@@ -871,6 +905,7 @@ const PatientDashboard = () => {
           </div>
         </div>
       )}
+      <Footer  style={{marginTop: '100vh'}} />
     </div>
   );
 };

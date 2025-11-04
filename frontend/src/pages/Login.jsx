@@ -23,14 +23,14 @@ window.onload = () => {
     
 
       if (now - loginTime <= MAX_SESSION_DURATION) { 
-        // Session is still valid
+     
         window.location.href = `/${role}/dashboard`;
       } else {
-        // Session expired
+     
         localStorage.removeItem("user");
         localStorage.removeItem("token");
         localStorage.removeItem("loginTime");
-        // stay on home (or redirect to login if you want)
+       
       }
     }
   }

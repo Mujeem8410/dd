@@ -40,7 +40,7 @@ exports.verifyPayment = async (req, res) => {
       return res.status(404).json({ message: "Appointment not found" });
     }
 
-    // Payment verification logic
+   
     const crypto = require('crypto');
     const hmac = crypto.createHmac('sha256', process.env.RAZORPAY_KEY_SECRET);
     hmac.update(razorpay_order_id + "|" + razorpay_payment_id);
@@ -49,9 +49,9 @@ exports.verifyPayment = async (req, res) => {
     if (generatedSignature === razorpay_signature) {
       
       if (paymentType === "advance") {
-        // 30% advance payment - status PENDING hi rahega
+       
         appointment.paymentId = razorpay_payment_id;
-        appointment.status = "pending"; // ✅ Yahan change karo - confirmed ki jagah pending
+        appointment.status = "pending"; 
         await appointment.save();
         
         res.json({ 
@@ -60,7 +60,7 @@ exports.verifyPayment = async (req, res) => {
         });
         
       } else if (paymentType === "balance") {
-        // 70% balance payment - status COMPLETED ho jayega
+        
         appointment.paymentId = razorpay_payment_id; 
         appointment.status = "completed";
         await appointment.save();

@@ -8,81 +8,266 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-const sendAppointmentEmail = async (toEmail, patientName, doctorName, date, time) => {
+const sendAppointmentEmail = async (toEmail, patientName, doctorName, clinicName, clinicAddress, specialization, pincode, city, phone, qualification, date, time) => {
   const mailOptions = {
     from: `"DocMeet" <${process.env.EMAIL_USER}>`,
     to: toEmail,
-    subject: "Appointment Confirmation - DocMeet",
+    subject: `Appointment Confirmed with Dr. ${doctorName} - DocMeet`,
     html: `
-  <div style="font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: auto; border: 1px solid #e5e7eb; border-radius: 8px;">
-    <h2 style="color: #22c55e;">Appointment Confirmed</h2>
-    
-    <p>Hi, <strong>${patientName}</strong>,</p>
-    
-    <p>We’re happy to let you know that your appointment with <strong>Dr. ${doctorName}</strong> has been <strong>successfully confirmed</strong>.</p>
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <style>
+        body { font-family: 'Arial', sans-serif; line-height: 1.6; color: #333; }
+        .container { max-width: 600px; margin: 0 auto; background: #ffffff; }
+        .header { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 30px; text-align: center; border-radius: 8px 8px 0 0; }
+        .content { padding: 30px; }
+        .details-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin: 20px 0; }
+        .clinic-box { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 20px; margin: 20px 0; }
+        .footer { background: #f1f5f9; padding: 20px; text-align: center; border-radius: 0 0 8px 8px; font-size: 12px; color: #64748b; }
+        .badge { background: #22c55e; color: white; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+        .divider { border-top: 1px solid #e2e8f0; margin: 25px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1 style="margin: 0; font-size: 28px;"> Appointment Confirmed</h1>
+            <p style="margin: 10px 0 0 0; opacity: 0.9;">Your healthcare journey starts here</p>
+        </div>
 
-    <div style="margin: 20px 0; padding: 15px; background-color: #f0fdf4; border-left: 4px solid #22c55e;">
-      <p><strong>Date:</strong> ${date}</p>
-      <p><strong>Time:</strong> ${time}</p>
+        <!-- Content -->
+        <div class="content">
+            <p>Dear <strong>${patientName}</strong>,</p>
+            
+            <p>Great news! Your appointment has been <span class="badge">CONFIRMED</span> and we're looking forward to helping you with your healthcare needs.</p>
+
+            <!-- Appointment Details -->
+            <div class="details-box">
+                <h3 style="color: #1e40af; margin-top: 0;"> Appointment Details</h3>
+                <table style="width: 100%;">
+                    <tr>
+                        <td style="width: 120px; padding: 5px 0;"><strong>Doctor:</strong></td>
+                        <td style="padding: 5px 0;">Dr. ${doctorName}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 5px 0;"><strong>Specialization:</strong></td>
+                        <td style="padding: 5px 0;">${specialization}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 5px 0;"><strong>Qualification:</strong></td>
+                        <td style="padding: 5px 0;">${qualification}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 5px 0;"><strong>Date:</strong></td>
+                        <td style="padding: 5px 0;">${date}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 5px 0;"><strong>Time:</strong></td>
+                        <td style="padding: 5px 0;">${time}</td>
+                    </tr>
+                </table>
+            </div>
+
+            <!-- Clinic Information -->
+            <div class="clinic-box">
+                <h3 style="color: #ea580c; margin-top: 0;"> Clinic Information</h3>
+                <table style="width: 100%;">
+                    <tr>
+                        <td style="width: 120px; padding: 5px 0;"><strong>Clinic:</strong></td>
+                        <td style="padding: 5px 0;">${clinicName}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 5px 0;"><strong>Address:</strong></td>
+                        <td style="padding: 5px 0;">
+                            ${clinicAddress}<br>
+                            ${city} - ${pincode}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 5px 0;"><strong>Contact:</strong></td>
+                        <td style="padding: 5px 0;">${phone}</td>
+                    </tr>
+                </table>
+            </div>
+
+            <!-- Important Instructions -->
+            <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 20px; margin: 20px 0;">
+                <h3 style="color: #dc2626; margin-top: 0;"> Important Instructions</h3>
+                <ul style="margin: 10px 0; padding-left: 20px;">
+                    <li>Please arrive <strong>15 minutes before</strong> your scheduled time</li>
+                    <li>Carry your <strong>ID proof and previous medical records</strong></li>
+                    <li>Bring your <strong>insurance details</strong> if applicable</li>
+                    <li>In case of cancellation, please inform at least 24 hours in advance</li>
+                </ul>
+            </div>
+
+            <p>We wish you a speedy recovery and good health! </p>
+
+            <div class="divider"></div>
+
+            <p style="text-align: center;">
+                <em>Thank you for trusting DocMeet with your healthcare needs.</em>
+            </p>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p style="margin: 0;">
+                <strong>DocMeet Healthcare Services</strong><br>
+                Connecting Patients with Trusted Doctors<br>
+                 support@docmeet.com |  www.docmeet.com
+            </p>
+            <p style="margin: 10px 0 0 0; font-size: 11px; color: #94a3b8;">
+                This is an automated message. Please do not reply to this email.<br>
+                © 2024 DocMeet. All rights reserved.
+            </p>
+        </div>
     </div>
-
-    <p>Please make sure to be available on time and carry any relevant medical documents, if needed.</p>
-
-    <p>Thank you for choosing <strong>DocMeet</strong>! We wish you good health.</p>
-
-    <br/>
-    <p>Regards,  
-    <br/><strong>DocMeet Team</strong></p>
-
-    <hr style="margin: 30px 0;" />
-
-    <p style="font-size: 0.85em; color: gray; text-align: center;">
-      This is an automated message. Please do not reply to this email.
-    </p>
-  </div>
-`
-,
+</body>
+</html>
+    `
   };
 
   await transporter.sendMail(mailOptions);
 };
-
-const sendRejectionEmail = async (toEmail, patientName, doctorName, date, time, reason = "") => {
+const sendRejectionEmail = async (toEmail, patientName, doctorName, clinicName, clinicAddress, specialization, pincode, city, phone, qualification, date, time, reason="Doctor Urgent Emergency") => {
   const mailOptions = {
     from: `"DocMeet" <${process.env.EMAIL_USER}>`,
     to: toEmail,
-    subject: "Appointment Update - DocMeet",
+    subject: `Appointment Update - Dr. ${doctorName} - DocMeet`,
     html: `
-  <div style="font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: auto; border: 1px solid #e5e7eb; border-radius: 8px;">
-    <h2 style="color: #ef4444;">Appointment Cancelled</h2>
-    
-    <p>Hi, <strong>${patientName}</strong>,</p>
-    
-    <p>We regret to inform you that your appointment with <strong>Dr. ${doctorName}</strong> has been <strong>cancelled</strong>.</p>
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <style>
+        body { font-family: 'Arial', sans-serif; line-height: 1.6; color: #333; }
+        .container { max-width: 600px; margin: 0 auto; background: #ffffff; }
+        .header { background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%); color: white; padding: 30px; text-align: center; border-radius: 8px 8px 0 0; }
+        .content { padding: 30px; }
+        .cancellation-box { background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 20px; margin: 20px 0; }
+        .refund-box { background: #fffbeb; border: 1px solid #fef3c7; border-radius: 8px; padding: 20px; margin: 20px 0; }
+        .doctor-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 20px; margin: 20px 0; }
+        .footer { background: #f1f5f9; padding: 20px; text-align: center; border-radius: 0 0 8px 8px; font-size: 12px; color: #64748b; }
+        .badge { background: #ef4444; color: white; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; }
+        .divider { border-top: 1px solid #e2e8f0; margin: 25px 0; }
+        .cta-button { background: #3b82f6; color: white; padding: 12px 30px; text-decoration: none; border-radius: 6px; display: inline-block; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1 style="margin: 0; font-size: 28px;"> Appointment Cancelled</h1>
+            <p style="margin: 10px 0 0 0; opacity: 0.9;">We're here to help you reschedule</p>
+        </div>
 
-    <div style="margin: 20px 0; padding: 15px; background-color: #fef2f2; border-left: 4px solid #ef4444;">
-      <p><strong>Date:</strong> ${date}</p>
-      <p><strong>Time:</strong> ${time}</p>
-      ${reason ? `<p><strong>Reason:</strong> ${reason}</p>` : ''}
+        <!-- Content -->
+        <div class="content">
+            <p>Dear <strong>${patientName}</strong>,</p>
+            
+            <p>We regret to inform you that your upcoming appointment has been <span class="badge">CANCELLED</span>. We understand this may cause inconvenience and sincerely apologize.</p>
+
+            <!-- Cancellation Details -->
+            <div class="cancellation-box">
+                <h3 style="color: #dc2626; margin-top: 0;"> Cancellation Details</h3>
+                <table style="width: 100%;">
+                    <tr>
+                        <td style="width: 120px; padding: 5px 0;"><strong>Doctor:</strong></td>
+                        <td style="padding: 5px 0;">Dr. ${doctorName}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 5px 0;"><strong>Specialization:</strong></td>
+                        <td style="padding: 5px 0;">${specialization}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 5px 0;"><strong>Date:</strong></td>
+                        <td style="padding: 5px 0;">${date}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 5px 0;"><strong>Time:</strong></td>
+                        <td style="padding: 5px 0;">${time}</td>
+                    </tr>
+                    ${reason ? `
+                    <tr>
+                        <td style="padding: 5px 0;"><strong>Reason:</strong></td>
+                        <td style="padding: 5px 0; color: #dc2626;">${reason}</td>
+                    </tr>
+                    ` : ''}
+                </table>
+            </div>
+
+            <!-- Refund Information -->
+            <div class="refund-box">
+                <h3 style="color: #d97706; margin-top: 0;"> Refund Status</h3>
+                <p style="margin: 0;">
+                    <strong> 30% Advance Amount  will be refunded to your original payment method.</strong><br>
+                    <span style="font-size: 14px; color: #64748b;">
+                        Refund will be processed within 5-7 business days.
+                    </span>
+                </p>
+            </div>
+
+            <!-- Doctor Information -->
+            <div class="doctor-box">
+                <h3 style="color: #1e40af; margin-top: 0;"> Doctor Information</h3>
+                <table style="width: 100%;">
+                    <tr>
+                        <td style="width: 120px; padding: 5px 0;"><strong>Clinic:</strong></td>
+                        <td style="padding: 5px 0;">${clinicName}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 5px 0;"><strong>Address:</strong></td>
+                        <td style="padding: 5px 0;">
+                            ${clinicAddress}<br>
+                            ${city} - ${pincode}
+                        </td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 5px 0;"><strong>Contact:</strong></td>
+                        <td style="padding: 5px 0;">${phone}</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 5px 0;"><strong>Qualification:</strong></td>
+                        <td style="padding: 5px 0;">${qualification}</td>
+                    </tr>
+                </table>
+            </div>
+
+           
+                
+                <p style="color: #64748b; font-size: 14px;">
+                    Need assistance? Contact our support team at 
+                    <a href="mailto:support@docmeet.com" style="color: #3b82f6;">support@docmeet.com</a>
+                </p>
+            </div>
+
+            <div class="divider"></div>
+
+            <p style="text-align: center;">
+                <em>We apologize for any inconvenience caused and hope to serve you better in the future.</em>
+            </p>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            <p style="margin: 0;">
+                <strong>DocMeet Healthcare Services</strong><br>
+                Your Health, Our Priority<br>
+                 support@docmeet.com |  www.docmeet.com
+            </p>
+            <p style="margin: 10px 0 0 0; font-size: 11px; color: #94a3b8;">
+                This is an automated message. Please do not reply to this email.<br>
+                © 2024 DocMeet. All rights reserved.
+            </p>
+        </div>
     </div>
-
-    <p>We understand this may be inconvenient and apologize for any disruption to your schedule.</p>
-
-    <p>You can book another appointment with the same doctor or explore other available doctors on our platform.</p>
-
-    <p>Thank you for your understanding.</p>
-
-    <br/>
-    <p>Regards,  
-    <br/><strong>DocMeet Team</strong></p>
-
-    <hr style="margin: 30px 0;" />
-
-    <p style="font-size: 0.85em; color: gray; text-align: center;">
-      This is an automated message. Please do not reply to this email.
-    </p>
-  </div>
-`
+</body>
+</html>
+    `
   };
 
   await transporter.sendMail(mailOptions);

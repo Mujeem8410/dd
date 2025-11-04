@@ -3,6 +3,7 @@ import React, { useEffect, useState } from "react";
 import API from "../utils/api"; 
 import DoctorNavbar from "../components/DoctorNavbar";
 import AppointmentCard from "../components/AppointmentCard";
+import Footer from "../components/Footer";
 
 
 const DoctorDashboard = () => {
@@ -53,6 +54,7 @@ const DoctorDashboard = () => {
           </div>
         )}
       </div>
+      <Footer />  
     </div>
   );
 };

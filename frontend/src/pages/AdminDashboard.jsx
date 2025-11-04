@@ -3,6 +3,7 @@ import AdminNavbar from "../components/AdminNavbar";
 import API from "../utils/api";
 import { toast } from "react-toastify";
 import DashboardCharts from "../components/DashboardCharts";
+import Footer from "../components/Footer";
 
 const AdminDashboard = () => {
   const [stats, setStats] = useState(null);
@@ -49,6 +50,7 @@ const AdminDashboard = () => {
         <h2 className="text-3xl font-bold text-red-700 mb-6">Analytics Overview</h2>
         <DashboardCharts />
         </div>
+      <Footer />
     </div>
   );
 };
