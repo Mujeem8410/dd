@@ -53,17 +53,17 @@ const PatientDashboard = () => {
     try {
       setLoading(true);
       const res = await API.post("/chat/ai-chat", { message: userMessage });
-      
-      const aiResponse = { 
-        text: res.data.response, 
+
+      const aiResponse = {
+        text: res.data.response,
         sender: 'ai',
         timestamp: new Date().toLocaleTimeString()
       };
       setChatMessages(prev => [...prev, aiResponse]);
     } catch (err) {
       console.error("AI Chatbot error:", err);
-      const errorMessage = { 
-        text: "Sorry, I'm having trouble responding. Please try again.", 
+      const errorMessage = {
+        text: "Sorry, I'm having trouble responding. Please try again.",
         sender: 'ai',
         timestamp: new Date().toLocaleTimeString()
       };
@@ -105,6 +105,7 @@ const PatientDashboard = () => {
     }
   };
 
+  // Book appointment with 30% advance
   const handleBookAppointment = async (slot) => {
     try {
       setLoading(true);
@@ -120,11 +121,10 @@ const PatientDashboard = () => {
       };
 
       const res = await API.post("/patient/appointments", appointmentData);
-      console.log(res.data);
-
-      toast.success("Appointment requested successfully! Waiting for doctor confirmation.");
-      setShowModal(false);
-      fetchHistory();
+      
+      // Immediately ask for 30% advance payment
+      await handleAdvancePayment(res.data.appointment._id);
+      
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to book appointment");
     } finally {
@@ -132,11 +132,71 @@ const PatientDashboard = () => {
     }
   };
 
-  const handlePayment = async (appointmentId) => {
+  // 30% Advance Payment (₹150)
+  const handleAdvancePayment = async (appointmentId) => {
+    const isLoaded = await loadRazorpayScript();
+    if (!isLoaded) {
+      alert("Razorpay SDK failed to load. Are you online?");
+      return;
+    }
+
+    try {
+      const { data: order } = await API.post("/payment/create-order", {
+        amount: 150, // 30% of 500
+        appointmentId,
+        paymentType: "advance"
+      });
+
+      const options = {
+        key: import.meta.env.VITE_RAZORPAY_KEY_ID || "rzp_test_yPcX4DfRzX1mKb",
+        amount: order.amount,
+        currency: "INR",
+        name: "DocMeet",
+        description: `30% Advance for Appointment`,
+        order_id: order.id,
+        handler: async (response) => {
+          try {
+            await API.post("/payment/verify-payment", {
+              ...response,
+              appointmentId,
+              paymentType: "advance"
+            });
+
+            toast.success("30% Advance payment successful! Waiting for doctor confirmation.");
+            setShowModal(false);
+            fetchHistory();
+          } catch (error) {
+            console.error("Advance payment verification error:", error);
+            toast.error("Advance payment verification failed");
+          }
+        },
+        prefill: {
+          name: user.name,
+          email: user.email,
+          contact: user.phone || "+919999999999",
+        },
+        theme: { color: "#3399cc" },
+        modal: {
+          ondismiss: function () {
+            toast.info("Advance payment cancelled");
+          }
+        }
+      };
+
+      const rzp = new window.Razorpay(options);
+      rzp.open();
+    } catch (err) {
+      console.error(err);
+      toast.error("Advance payment initialization failed");
+    }
+  };
+
+  // 70% Balance Payment (₹350)
+  const handleBalancePayment = async (appointmentId) => {
     const appointment = history.find(a => a._id === appointmentId);
 
-    if (appointment?.paymentId) {
-      toast.info("Payment already completed for this appointment");
+    if (!appointment) {
+      toast.error("Appointment not found");
       return;
     }
 
@@ -148,8 +208,9 @@ const PatientDashboard = () => {
 
     try {
       const { data: order } = await API.post("/payment/create-order", {
-        amount: 500, 
-        appointmentId
+        amount: 350, // 70% of 500
+        appointmentId,
+        paymentType: "balance"
       });
 
       const options = {
@@ -157,20 +218,21 @@ const PatientDashboard = () => {
         amount: order.amount,
         currency: "INR",
         name: "DocMeet",
-        description: `Appointment with Dr. ${appointment.doctor.name}`,
+        description: `70% Balance Payment for Appointment with Dr. ${appointment.doctor.name}`,
         order_id: order.id,
         handler: async (response) => {
           try {
-            const verifyRes = await API.post("/payment/verify-payment", {
+            await API.post("/payment/verify-payment", {
               ...response,
               appointmentId,
+              paymentType: "balance"
             });
 
-            toast.success(verifyRes.data.message);
+            toast.success("70% Balance payment successful! Appointment completed.");
             fetchHistory();
           } catch (error) {
-            console.error("Payment verification error:", error);
-            toast.error("Payment verification failed");
+            console.error("Balance payment verification error:", error);
+            toast.error("Balance payment verification failed");
           }
         },
         prefill: {
@@ -178,10 +240,10 @@ const PatientDashboard = () => {
           email: user.email,
           contact: user.phone || "+919999999999",
         },
-        theme: { color: "#3399cc" },
+        theme: { color: "#ff6b35" },
         modal: {
           ondismiss: function () {
-            toast.info("Payment cancelled");
+            toast.info("Balance payment cancelled");
           }
         }
       };
@@ -190,7 +252,7 @@ const PatientDashboard = () => {
       rzp.open();
     } catch (err) {
       console.error(err);
-      toast.error("Payment initialization failed");
+      toast.error("Balance payment initialization failed");
     }
   };
 
@@ -336,14 +398,13 @@ const PatientDashboard = () => {
   return (
     <div>
       <PatientNavbar />
-      
+
       <div className="p-4 flex flex-col gap-8 md:grid md:grid-cols-2 mt-20">
         {/* Left Side - Doctor Search */}
         <div>
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-2xl font-semibold">🔍 Browse Doctors</h2>
-            
-            
+
             {/* AI Recommendation Toggle Button */}
             <button
               onClick={() => {
@@ -352,11 +413,10 @@ const PatientDashboard = () => {
                 }
                 setShowAIRecommendation(!showAIRecommendation);
               }}
-              className={`px-4 py-2 rounded-lg transition ${
-                showAIRecommendation 
-                  ? 'bg-gray-600 text-white hover:bg-gray-700' 
-                  : 'bg-green-600 text-white hover:bg-green-700'
-              }`}
+              className={`px-4 py-2 rounded-lg transition ${showAIRecommendation
+                ? 'bg-gray-600 text-white hover:bg-gray-700'
+                : 'bg-green-600 text-white hover:bg-green-700'
+                }`}
             >
               {showAIRecommendation ? '🔍 Show All Doctors' : '🤖 AI Recommendation'}
             </button>
@@ -364,7 +424,7 @@ const PatientDashboard = () => {
 
           {/* AI Recommendation Banner */}
           {showAIRecommendation && (
-            <div className="mb-4 p-3 bg-green-50 border border-green-200 rounded-lg">
+            <div className="mb-2 p-2 bg-green-50 border border-green-200 rounded-lg">
               <p className="text-green-700 font-semibold">
                 🧠 AI Recommended Doctors based on your symptoms
               </p>
@@ -386,7 +446,7 @@ const PatientDashboard = () => {
                 placeholder="Enter specialization (e.g. cardiologist)"
                 className="md:border border-gray-300 px-4 py-2 rounded w-full"
               />
-              <button 
+              <button
                 type="submit"
                 className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition"
               >
@@ -398,76 +458,86 @@ const PatientDashboard = () => {
           {/* Doctors List */}
           <div className="grid gap-4">
             {doctors.length > 0 ? (
-              doctors.map((doc) => (
-                <div key={doc._id} className="border rounded-lg p-4 shadow-sm bg-white task-card">
-                  <h3 className="text-lg font-bold text-blue-700 flex items-center">
-                    <span className="mr-2">
-                      <Avatar src={doc.profileImage} size={40} />
-                    </span>
-                    Dr. {doc.name}
-                  </h3>
-                  <p className="text-gray-600 font-semibold mt-3">Specialization: {doc.specialization || "N/A"}</p>
-                  {doc.rating && (
-                    <p className="text-gray-600">Rating: ⭐ {doc.rating}/5</p>
-                  )}
+              doctors.map((doc) => {
+                const reviews = doctorReviews[doc._id] || [];
+                const avgRating = reviews.length > 0
+                  ? (reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1)
+                  : 0;
+                const totalReviews = reviews.length;
 
-                  <div className="flex gap-2 mt-2">
-                    <button
-                      onClick={() => {
-                        setSelectedDoctor(doc);
-                        fetchAvailableSlots(doc._id);
-                        setShowModal(true);
-                      }}
-                      className="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700"
-                    >
-                      View Available Slots
-                    </button>
+                return (
+                  <div key={doc._id} className="border rounded-lg p-4 shadow-sm bg-white task-card">
+                    <h3 className="text-lg font-bold text-blue-700 flex items-center">
+                      <span className="mr-2">
+                        <Avatar src={doc.profileImage} size={40} />
+                      </span>
+                      Dr. {doc.name}
+                      {avgRating > 0 && (
+                        <span className="ml-3 text-sm bg-green-100 text-green-800 px-2 py-1 rounded-full">
+                          ⭐ {avgRating} ({totalReviews} reviews)
+                        </span>
+                      )}
+                    </h3>
+                    <p className="text-gray-600 font-semibold mt-3">Specialization: {doc.specialization || "N/A"}</p>
 
-                    <button
-                      onClick={() => {
-                        setSelectedDoctor(doc);
-                        setShowFeedbackModal(true);
-                      }}
-                      className="bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700"
-                    >
-                      Give Feedback
-                    </button>
-                  </div>
+                    <div className="flex gap-2 mt-2">
+                      <button
+                        onClick={() => {
+                          setSelectedDoctor(doc);
+                          fetchAvailableSlots(doc._id);
+                          setShowModal(true);
+                        }}
+                        className="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700"
+                      >
+                        View Available Slots
+                      </button>
 
-                  {doctorReviews[doc._id] && doctorReviews[doc._id].length > 0 && (
-                    <div className="mt-2 text-sm bg-gray-100 p-2 rounded">
-                      <p className="font-medium text-gray-700">Recent Reviews:</p>
-                      {doctorReviews[doc._id].slice(0, 3).map((r, index) => (
-                        <div key={index} className="border-b py-1">
-                          <span className="font-semibold text-gray-800">{r.patient?.name || "Anonymous"}</span> -
-                          <span className="text-yellow-500 ml-1">{"★".repeat(r.rating)}</span>
-                          <p className="text-gray-600 italic">{r.comment}</p>
-                          {String(r.patient?._id) === userId && (
-                            <div className="flex space-x-2 mt-2">
-                              <button
-                                className="px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
-                                onClick={() => handleEdit(r._id)}
-                              >
-                                Edit
-                              </button>
-                              <button
-                                className="px-3 py-1 bg-red-600 text-white rounded hover:bg-red-700"
-                                onClick={() => handleDelete(r._id)}
-                              >
-                                Delete
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      ))}
+                      <button
+                        onClick={() => {
+                          setSelectedDoctor(doc);
+                          setShowFeedbackModal(true);
+                        }}
+                        className="bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700"
+                      >
+                        Give Feedback
+                      </button>
                     </div>
-                  )}
-                </div>
-              ))
+
+                    {doctorReviews[doc._id] && doctorReviews[doc._id].length > 0 && (
+                      <div className="mt-2 text-sm bg-gray-100 p-2 rounded">
+                        <p className="font-medium text-gray-700">Recent Reviews:</p>
+                        {doctorReviews[doc._id].slice(0, 3).map((r, index) => (
+                          <div key={index} className="border-b py-1">
+                            <span className="font-semibold text-gray-800">{r.patient?.name || "Anonymous"}</span> -
+                            <span className="text-yellow-500 ml-1">{"★".repeat(r.rating)}</span>
+                            <p className="text-gray-600 italic">{r.comment}</p>
+                            {String(r.patient?._id) === userId && (
+                              <div className="flex space-x-2 mt-2">
+                                <button
+                                  className="px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
+                                  onClick={() => handleEdit(r._id)}
+                                >
+                                  Edit
+                                </button>
+                                <button
+                                  className="px-3 py-1 bg-red-600 text-white rounded hover:bg-red-700"
+                                  onClick={() => handleDelete(r._id)}
+                                >
+                                  Delete
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
             ) : (
               <p className="text-gray-500 text-center py-8">
-                {showAIRecommendation 
-                  ? "No AI recommended doctors found. Try describing different symptoms." 
+                {showAIRecommendation
+                  ? "No AI recommended doctors found. Try describing different symptoms."
                   : "No doctors found. Try searching with different specialization."
                 }
               </p>
@@ -491,25 +561,52 @@ const PatientDashboard = () => {
                       <p><strong>Date:</strong> {a.date}</p>
                       <p><strong>Time:</strong> {a.startTime} - {a.endTime}</p>
                       <p><strong>Status:</strong>
-                        <span className={`ml-2 font-semibold ${a.status === 'confirmed' ? 'text-green-600' :
-                            a.status === 'rejected' ? 'text-red-600' :
-                              a.status === 'pending' ? 'text-yellow-600' :
-                                a.status === 'completed' ? 'text-blue-600' :
-                                  'text-gray-600'
-                          }`}>
+                        <span className={`ml-2 font-semibold ${
+                          a.status === 'confirmed' ? 'text-green-600' : 
+                          a.status === 'rejected' ? 'text-red-600' : 
+                          a.status === 'pending' ? 'text-yellow-600' : 
+                          a.status === 'completed' ? 'text-blue-600' : 
+                          'text-gray-600'
+                        }`}>
                           {a.status.toUpperCase()}
-                          {a.paymentId && " • PAID"}
+                          {/* Payment Status Display */}
+                          {a.paymentId && a.status === 'pending' && (
+                            <span className="text-orange-600"> • 30% ADVANCE PAID</span>
+                          )}
+                          {a.paymentId && a.status === 'confirmed' && (
+                            <span className="text-orange-600"> • 30% ADVANCE PAID</span>
+                          )}
+                          {a.status === 'completed' && (
+                            <span className="text-green-600"> • 100% PAID</span>
+                          )}
                         </span>
                       </p>
+                      
+                      {/* Payment Information */}
                       {a.paymentId && (
-                        <p className="text-sm text-green-600 mt-1">
-                           Payment Completed (ID: {a.paymentId.slice(-8)})
-                        </p>
+                        <div className="mt-2 text-sm">
+                          {a.status === 'pending' && (
+                            <p className="text-orange-600">
+                               30% Advance Paid (₹150) • Waiting for doctor confirmation
+                            </p>
+                          )}
+                          {a.status === 'confirmed' && (
+                            <p className="text-orange-600">
+                               30% Advance Paid (₹150) • Pay 70% balance to complete
+                            </p>
+                          )}
+                          {a.status === 'completed' && (
+                            <p className="text-green-600">
+                               100% Payment Completed (₹500) • Appointment finished
+                            </p>
+                          )}
+                        </div>
                       )}
                     </div>
 
                     <div className="flex flex-col gap-2 ml-4 mt-8 mr-2">
-                      {a.status === "pending" && (
+                      {/* Pending + No Payment = Cancel Only */}
+                      {a.status === "pending" && !a.paymentId && (
                         <button
                           onClick={() => handleCancel(a._id)}
                           className="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600 disabled:opacity-50 text-sm"
@@ -519,26 +616,38 @@ const PatientDashboard = () => {
                         </button>
                       )}
 
-                      {a.status === "confirmed" && !a.paymentId && (
-                        <button
-                          onClick={() => handlePayment(a._id)}
-                          className="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700 text-sm"
-                        >
-                          Pay ₹500
-                        </button>
-                      )}
-
-                      {a.status === "confirmed" && a.paymentId && (
+                      {/* Pending + Advance Paid = Wait for Doctor (No cancel option) */}
+                      {a.status === "pending" && a.paymentId && (
                         <div className="text-center">
-                          <span className="text-green-600 font-semibold text-sm">Paid</span>
-                          <p className="text-xs text-gray-500 mt-1">Completed</p>
+                          <span className="text-orange-600 font-semibold text-sm">30% Paid</span>
+                          <p className="text-xs text-gray-500 mt-1">Wait for Doctor</p>
                         </div>
                       )}
 
+                      {/* Confirmed + Advance Paid = Pay Balance */}
+                      {a.status === "confirmed" && a.paymentId && (
+                        <button
+                          onClick={() => handleBalancePayment(a._id)}
+                          className="bg-orange-600 text-white px-3 py-1 rounded hover:bg-orange-700 text-sm"
+                        >
+                          Pay 70% Balance
+                        </button>
+                      )}
+
+                      {/* Completed = Fully Paid */}
                       {a.status === "completed" && (
-                        <span className="bg-blue-100 text-blue-800 px-2 py-1 rounded text-sm">
-                          Completed
-                        </span>
+                        <div className="text-center">
+                          <span className="text-green-600 font-semibold text-sm"> Completed</span>
+                          <p className="text-xs text-gray-500 mt-1">Fully Paid</p>
+                        </div>
+                      )}
+
+                      {/* Rejected = Refund Info */}
+                      {a.status === "rejected" && a.paymentId && (
+                        <div className="text-center">
+                          <span className="text-red-600 font-semibold text-sm">Rejected</span>
+                          <p className="text-xs text-gray-500 mt-1">Refund Initiated</p>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -591,11 +700,10 @@ const PatientDashboard = () => {
                       className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
                     >
                       <div
-                        className={`max-w-xs lg:max-w-md px-4 py-2 rounded-2xl ${
-                          msg.sender === 'user'
-                            ? 'bg-blue-600 text-white rounded-br-none'
-                            : 'bg-gray-200 text-gray-800 rounded-bl-none'
-                        }`}
+                        className={`max-w-xs lg:max-w-md px-4 py-2 rounded-2xl ${msg.sender === 'user'
+                          ? 'bg-blue-600 text-white rounded-br-none'
+                          : 'bg-gray-200 text-gray-800 rounded-bl-none'
+                          }`}
                       >
                         <p className="text-sm">{msg.text}</p>
                         {msg.timestamp && (

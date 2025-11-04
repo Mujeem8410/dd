@@ -31,11 +31,11 @@ const AIRecommendation = ({ onDoctorsFound }) => {
 
   return (
     <div className="bg-white p-4 rounded-lg shadow-md border border-blue-200 mb-6">
-      <h3 className="text-xl font-bold text-blue-700 mb-4">
+      <h3 className="text-xl font-bold text-blue-700 mb-2">
          Smart Doctor Recommendation
       </h3>
       
-      <div className="space-y-4">
+      <div className="space-y-2">
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">
             Describe your symptoms:
