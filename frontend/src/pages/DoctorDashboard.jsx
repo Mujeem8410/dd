@@ -2,12 +2,16 @@ import { toast } from "react-toastify";
 import React, { useEffect, useState } from "react";
 import API from "../utils/api"; 
 import DoctorNavbar from "../components/DoctorNavbar";
-import AppointmentCard from "../components/AppointmentCard";
 import Footer from "../components/Footer";
 
 const DoctorDashboard = () => {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
+  
+  
+  const [showModal, setShowModal] = useState(false);
+  const [currentAppt, setCurrentAppt] = useState(null); 
+  const [prescriptionText, setPrescriptionText] = useState('');
 
   const fetchAppointments = async () => {
     try {
@@ -36,6 +40,45 @@ const DoctorDashboard = () => {
       toast.error('Cannot start video call at this time');
     }
   };
+
+  
+  const handleFinalComplete = async () => {
+    if (currentAppt.appointmentType === 'video' && !prescriptionText.trim()) {
+      toast.error("Please write the prescription before completing a video appointment.");
+      return;
+    }
+    
+    try {
+      
+      const payload = currentAppt.appointmentType === 'video' ? { prescription: prescriptionText } : {};
+
+      await API.put(`/doctor/appointments/${currentAppt._id}/completed`, payload);
+      
+      if (currentAppt.appointmentType === 'video') {
+        toast.success("Appointment completed and prescription sent via email.");
+      } else {
+        toast.success("Appointment marked as completed.");
+      }
+      
+    } catch (err) {
+      console.error(err);
+    
+      toast.error("Failed to complete appointment.");
+    } finally {
+      
+      setShowModal(false);
+      setPrescriptionText('');
+      setCurrentAppt(null);
+      fetchAppointments();
+    }
+  };
+
+
+  const openCompleteModal = (appt) => {
+    setCurrentAppt(appt);
+    setPrescriptionText('');
+    setShowModal(true);
+  }
 
   useEffect(() => {
     fetchAppointments();
@@ -133,17 +176,9 @@ const DoctorDashboard = () => {
                     )}
 
                     {appt.status === 'confirmed' && (
+                      // 💡 UPDATED: Calls the modal opener
                       <button
-                        onClick={async () => {
-                          try {
-                            await API.put(`/doctor/appointments/${appt._id}/complete`);
-                            toast.success("Appointment marked as completed");
-                            fetchAppointments();
-                          } catch (err) {
-                            console.error(err);
-                            toast.error("Failed to complete appointment");
-                          }
-                        }}
+                        onClick={() => openCompleteModal(appt)}
                         className="bg-blue-600 text-white px-3 py-1 rounded text-sm hover:bg-blue-700"
                       >
                         Mark Completed
@@ -156,6 +191,48 @@ const DoctorDashboard = () => {
           </div>
         )}
       </div>
+      
+      {/* 💡 NEW MODAL COMPONENT */}
+      {showModal && currentAppt && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
+          <div className="bg-white p-6 rounded-lg w-full max-w-lg">
+            <h3 className="text-xl font-bold mb-4 text-gray-800">
+              Finalize Appointment: {currentAppt.patient?.name}
+            </h3>
+            
+            {currentAppt.appointmentType === 'video' && (
+              <>
+                <p className="text-sm text-gray-600 mb-2">
+                  Write the **Prescription** details to be sent to the patient via email.
+                </p>
+                <textarea
+                  value={prescriptionText}
+                  onChange={(e) => setPrescriptionText(e.target.value)}
+                  placeholder="e.g., Medicine A (1-0-1), rest for 3 days, follow-up after 1 week."
+                  rows="8"
+                  className="w-full border border-gray-300 p-3 rounded-lg mb-4 focus:ring-blue-500 focus:border-blue-500 resize-none"
+                />
+              </>
+            )}
+
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setShowModal(false)}
+                className="bg-gray-500 text-white px-4 py-2 rounded-lg hover:bg-gray-600 transition duration-150"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleFinalComplete}
+                className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition duration-150"
+              >
+                {currentAppt.appointmentType === 'video' ? 'Complete & Send Prescription' : 'Complete Appointment'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <Footer />  
     </div>
   );

@@ -1,7 +1,7 @@
 
 const Appointment = require("../models/Appointment");
 const User = require("../models/User");
-const {sendAppointmentEmail,sendRejectionEmail} = require("../utils/sendConfMail");
+const {sendAppointmentEmail,sendRejectionEmail,sendPrescriptionEmail} = require("../utils/sendConfMail");
 
 exports.getDoctorAppointments = async (req, res) => {
   try {
@@ -14,6 +14,7 @@ exports.getDoctorAppointments = async (req, res) => {
 
     res.status(200).json(appointments);
   } catch (err) {
+    
     res.status(500).json({ message: "Failed to fetch appointments", error: err.message });
   }
 };
@@ -86,15 +87,42 @@ exports.rejectAppointment = async (req, res) => {
 exports.completedAppointment = async (req, res) => {
   try {
     const id = req.params.id;
+  
+    const { prescription } = req.body; 
 
-    const updated = await Appointment.findByIdAndUpdate(id, { status: "completed" }, { new: true });
+    const updateFields = { status: "completed" };
+    
+    if (prescription) {
+        updateFields.prescription = prescription;
+    }
+
+    const updated = await Appointment.findByIdAndUpdate(id, updateFields, { new: true })
+      .populate('patient', 'name email')
+      .populate('doctor', 'name email'); 
+
+    
+    if (updated.appointmentType === 'video' && updated.prescription) {
+        setTimeout(async () => {
+          try {
+              await sendPrescriptionEmail(
+                updated.patient.email,
+                updated.patient.name,
+                updated.doctor.name, 
+                updated.prescription,
+                updated.date,
+                `${updated.startTime} - ${updated.endTime}`
+            );
+          } catch(err) {
+            console.log("Prescription Email error:", err.message);
+          }
+        }, 0); 
+    }
 
     res.status(200).json({ message: "Appointment completed", appointment: updated });
   } catch (err) {
-    res.status(500).json({ message: "Error updating status" });
+    res.status(500).json({ message: "Error updating status and sending prescription", error: err.message });
   }
 };
-
 
 
 

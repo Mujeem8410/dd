@@ -118,7 +118,7 @@ const sendAppointmentEmail = async (toEmail, patientName, doctorName, clinicName
             <p style="margin: 0;">
                 <strong>DocMeet Healthcare Services</strong><br>
                 Connecting Patients with Trusted Doctors<br>
-                 support@docmeet.com |  www.docmeet.com
+                
             </p>
             <p style="margin: 10px 0 0 0; font-size: 11px; color: #94a3b8;">
                 This is an automated message. Please do not reply to this email.<br>
@@ -257,7 +257,7 @@ const sendRejectionEmail = async (toEmail, patientName, doctorName, clinicName, 
             <p style="margin: 0;">
                 <strong>DocMeet Healthcare Services</strong><br>
                 Your Health, Our Priority<br>
-                 support@docmeet.com |  www.docmeet.com
+            
             </p>
             <p style="margin: 10px 0 0 0; font-size: 11px; color: #94a3b8;">
                 This is an automated message. Please do not reply to this email.<br>
@@ -272,4 +272,81 @@ const sendRejectionEmail = async (toEmail, patientName, doctorName, clinicName, 
 
   await transporter.sendMail(mailOptions);
 };
-module.exports = { sendAppointmentEmail, sendRejectionEmail };
+
+const sendPrescriptionEmail = async (toEmail, patientName, doctorName, prescriptionText, date, time) => {
+  const mailOptions = {
+    from: `"DocMeet" <${process.env.EMAIL_USER}>`,
+    to: toEmail,
+    subject: `Prescription Received from Dr. ${doctorName} - DocMeet`,
+    html: `
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <style>
+        body { font-family: 'Arial', sans-serif; line-height: 1.6; color: #333; }
+        .container { max-width: 600px; margin: 0 auto; background: #ffffff; }
+        .header { background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: white; padding: 30px; text-align: center; border-radius: 8px 8px 0 0; }
+        .content { padding: 30px; }
+        .prescription-box { background: #f0fdf4; border: 1px solid #a7f3d0; border-radius: 8px; padding: 20px; margin: 20px 0; }
+        .footer { background: #f1f5f9; padding: 20px; text-align: center; border-radius: 0 0 8px 8px; font-size: 12px; color: #64748b; }
+        .divider { border-top: 1px solid #e2e8f0; margin: 25px 0; }
+        .pre-formatted { white-space: pre-wrap; background: #ffffff; border: 1px solid #e5e7eb; padding: 15px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1 style="margin: 0; font-size: 28px;">Prescription Received</h1>
+            <p style="margin: 10px 0 0 0; opacity: 0.9;">Your health records are updated</p>
+        </div>
+
+        <div class="content">
+            <p>Dear <strong>${patientName}</strong>,</p>
+            
+            <p>Your video consultation with Dr. ${doctorName} has been successfully completed. Below is the prescription:</p>
+
+            <div class="prescription-box">
+                <h3 style="color: #047857; margin-top: 0;">Prescription & Advice</h3>
+                <p style="font-size: 14px; margin-bottom: 10px;">
+                    <strong>Date:</strong> ${date} | <strong>Time:</strong> ${time}
+                </p>
+                <div class="pre-formatted">
+                    ${prescriptionText}
+                </div>
+            </div>
+
+            <div style="background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 20px; margin: 20px 0;">
+                <h3 style="color: #d97706; margin-top: 0;"> Important Notes</h3>
+                <p>Please follow the doctor's instructions carefully. Contact a pharmacy with this digital prescription.</p>
+            </div>
+
+            <p>We wish you a speedy recovery!</p>
+
+            <div class="divider"></div>
+
+            <p style="text-align: center;">
+                <em>Thank you for trusting DocMeet with your healthcare needs.</em>
+            </p>
+        </div>
+
+        <div class="footer">
+            <p style="margin: 0;">
+                <strong>DocMeet Healthcare Services</strong><br>
+                Connecting Patients with Trusted Doctors<br>
+            </p>
+            <p style="margin: 10px 0 0 0; font-size: 11px; color: #94a3b8;">
+                This is an automated message. Please do not reply to this email.<br>
+                © 2024 DocMeet. All rights reserved.
+            </p>
+        </div>
+    </div>
+</body>
+</html>
+    `
+  };
+
+  await transporter.sendMail(mailOptions);
+};
+
+module.exports = { sendAppointmentEmail, sendRejectionEmail, sendPrescriptionEmail };
