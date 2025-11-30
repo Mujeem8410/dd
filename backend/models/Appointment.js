@@ -40,12 +40,33 @@ const appointmentSchema = new mongoose.Schema({
     type: String, 
     default: null 
   },
-  notes: String
+  notes: String,
+  appointmentType: {
+    type: String,
+    enum: ["clinic", "video"],
+  },
+  appointmentSource: {
+    type: String,
+    enum: ["website", "app", "clinic", "phone"],
+    default: "website"
+  },
+  roomId: String,
+  meetingLink: String,
+  clinicVerificationCode: {
+    type: String,
+    default: () => Math.random().toString(36).substr(2, 6).toUpperCase()
+  },
+  isVerifiedAtClinic: {
+    type: Boolean,
+    default: false
+  },
+  verifiedAt: Date,
+  symptoms: String,
+  prescription: String
 }, { 
   timestamps: true 
 });
 
-// ✅ Index add karo for faster queries
 appointmentSchema.index({ doctor: 1, date: 1, startTime: 1, endTime: 1 });
 
 module.exports = mongoose.model("Appointment", appointmentSchema);

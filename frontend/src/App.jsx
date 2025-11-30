@@ -1,4 +1,3 @@
-// src/App.jsx
 import { BrowserRouter as Router, Routes, Route, Navigate } from "react-router-dom";
 import Home from "./AuPublic/Home";
 import Login from "./pages/Login";
@@ -13,22 +12,23 @@ import AdminAppointments from "./components/AdminAppointments";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import ForgotPassword from "./pages/ForgotPassword";
-import PatientNavbar from "./components/PatientNavbar";
-
-
-
+import VideoCall from "./components/VideoCall";
+import DoctorVideoCall from "./components/DoctorVideoCall";
 
 function App() {
   return (
     <>
       <Router>
-
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
+          
+          {/* Video Call Routes */}
+          <Route path="/video-call/:roomId" element={<VideoCall />} />
+          <Route path="/doctor/video-call/:roomId" element={<DoctorVideoCall />} />
 
           {/* Role-Based Routes */}
           <Route path="/patient/dashboard" element={
@@ -72,7 +72,6 @@ function App() {
         theme="light"
       />
     </>
-
   );
 }
 

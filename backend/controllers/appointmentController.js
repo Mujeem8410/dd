@@ -1,10 +1,20 @@
 const Appointment = require("../models/Appointment");
 const User = require("../models/User");
 
-
 exports.createAppointment = async (req, res) => {
   try {
-    const { doctor, patient, date, time, day, startTime, endTime, notes } = req.body;
+    const { 
+      doctor, 
+      patient, 
+      date, 
+      time, 
+      day, 
+      startTime, 
+      endTime, 
+      notes, 
+      appointmentType,
+      symptoms 
+    } = req.body;
 
     if (!doctor || !patient || !date || !startTime || !endTime) {
       return res.status(400).json({ message: "All fields are required" });
@@ -56,7 +66,6 @@ exports.createAppointment = async (req, res) => {
       });
     }
     
-    
     const alreadyBooked = await Appointment.findOne({
       doctor,
       patient,
@@ -69,7 +78,7 @@ exports.createAppointment = async (req, res) => {
       });
     }
 
-    const appointment = await Appointment.create({
+    const appointmentData = {
       doctor,
       patient,
       date,
@@ -78,10 +87,18 @@ exports.createAppointment = async (req, res) => {
       startTime,
       endTime,
       notes,
-      status: "pending"
-    });
+      status: "pending",
+      appointmentType: appointmentType || "clinic",
+      appointmentSource: "website"
+    };
 
-    await appointment.populate('doctor', 'name email specialization');
+    if (symptoms) {
+      appointmentData.symptoms = symptoms;
+    }
+
+    const appointment = await Appointment.create(appointmentData);
+
+    await appointment.populate('doctor', 'name email specialization clinicName clinicAddress city consultationFee');
     await appointment.populate('patient', 'name email');
 
     res.status(201).json({
@@ -89,7 +106,7 @@ exports.createAppointment = async (req, res) => {
       appointment
     });
 
-    } catch (err) {
+  } catch (err) {
     console.error("Appointment creation error:", err);
     res.status(500).json({ message: "Error creating appointment", error: err.message });
   }

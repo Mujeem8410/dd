@@ -26,24 +26,41 @@ const PatientDashboard = () => {
   const [showChatbot, setShowChatbot] = useState(false);
   const [chatMessages, setChatMessages] = useState([]);
   const [userMessage, setUserMessage] = useState("");
+  const [appointmentType, setAppointmentType] = useState('clinic');
 
   const user = JSON.parse(localStorage.getItem("user"));
   const userId = user ? user.id : null;
 
-  // AI Recommendation handler
+  const handleVideoCallJoin = async (appointment) => {
+    try {
+      setLoading(true);
+      const accessRes = await API.get(`/video/check-access/${appointment.roomId}`);
+      const accessData = accessRes.data;
+
+      if (accessData.accessible) {
+        window.open(`/video-call/${appointment.roomId}`, '_blank', 'width=1200,height=700');
+      } else {
+        toast.info(accessData.message);
+      }
+    } catch (error) {
+      console.error('Video call access error:', error);
+      toast.error('Cannot join video call at this time');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleAIRecommendation = (recommendedDoctors) => {
     setDoctors(recommendedDoctors);
     setShowAIRecommendation(true);
   };
 
-  // Reset to all doctors
   const resetToAllDoctors = () => {
     setSpecialization("");
     fetchDoctors();
     setShowAIRecommendation(false);
   };
 
-  // AI Chatbot functionality
   const handleSendMessage = async () => {
     if (!userMessage.trim()) return;
 
@@ -106,10 +123,10 @@ const PatientDashboard = () => {
     }
   };
 
-  // Book appointment with 30% advance
   const handleBookAppointment = async (slot) => {
     try {
       setLoading(true);
+      
       const appointmentData = {
         doctor: selectedDoctor._id,
         patient: userId,
@@ -118,12 +135,26 @@ const PatientDashboard = () => {
         day: slot.day,
         startTime: slot.startTime,
         endTime: slot.endTime,
-        status: "pending"
+        status: "pending",
+        appointmentType: appointmentType, 
+        appointmentSource: "website"
       };
 
       const res = await API.post("/patient/appointments", appointmentData);
 
-      // Immediately ask for 30% advance payment
+      if (appointmentType === 'video') {
+        try {
+          const videoRes = await API.post("/video/create-session", {
+            appointmentId: res.data.appointment._id
+          });
+          res.data.appointment.roomId = videoRes.data.roomId;
+          res.data.appointment.meetingLink = `/video-call/${videoRes.data.roomId}`;
+        } catch (videoError) {
+          console.error("Video session creation failed:", videoError);
+          toast.warning("Appointment booked but video setup failed. Contact support.");
+        }
+      }
+
       await handleAdvancePayment(res.data.appointment._id);
 
     } catch (err) {
@@ -133,7 +164,6 @@ const PatientDashboard = () => {
     }
   };
 
-  // 30% Advance Payment (₹150)
   const handleAdvancePayment = async (appointmentId) => {
     const isLoaded = await loadRazorpayScript();
     if (!isLoaded) {
@@ -142,7 +172,6 @@ const PatientDashboard = () => {
     }
 
     try {
-     
       const fee = selectedDoctor?.consultationFee ? Number(selectedDoctor.consultationFee) : 500;
       const advancePercent = 0.3;
       const advanceAmount = Math.round(fee * advancePercent); 
@@ -158,7 +187,7 @@ const PatientDashboard = () => {
         amount: order.amount,
         currency: "INR",
         name: "DocMeet",
-        description: `30% Advance for Appointment`,
+        description: `30% Advance for ${appointmentType === 'video' ? 'Video' : 'Clinic'} Appointment`,
         order_id: order.id,
         handler: async (response) => {
           try {
@@ -168,7 +197,7 @@ const PatientDashboard = () => {
               paymentType: "advance"
             });
 
-            toast.success("30% Advance payment successful! Waiting for doctor confirmation.");
+            toast.success(`30% Advance payment successful! ${appointmentType === 'video' ? 'Video call link will be available after doctor confirmation.' : 'Waiting for doctor confirmation.'}`);
             setShowModal(false);
             fetchHistory();
           } catch (error) {
@@ -197,18 +226,13 @@ const PatientDashboard = () => {
     }
   };
 
-  // 70% Balance Payment (₹350)
-  const handleBalancePayment = async (appointmentId,balance) => {
+  const handleBalancePayment = async (appointmentId, balance) => {
     const appointment = history.find(a => a._id === appointmentId);
-
 
     if (!appointment) {
       toast.error("Appointment not found");
       return;
     }
- 
-     console.log("Appointment Fee for Balance Payment:", balance)
-     
 
     const isLoaded = await loadRazorpayScript();
     if (!isLoaded) {
@@ -228,7 +252,7 @@ const PatientDashboard = () => {
         amount: order.amount,
         currency: "INR",
         name: "DocMeet",
-        description: `70% Balance Payment for Appointment with Dr. ${appointment.doctor.name}`,
+        description: `70% Balance Payment for ${appointment.appointmentType === 'video' ? 'Video' : 'Clinic'} Appointment with Dr. ${appointment.doctor.name}`,
         order_id: order.id,
         handler: async (response) => {
           try {
@@ -410,12 +434,10 @@ const PatientDashboard = () => {
       <PatientNavbar />
 
       <div className="p-4 flex flex-col gap-8 md:grid md:grid-cols-2 mt-20">
-        {/* Left Side - Doctor Search */}
         <div>
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-2xl font-semibold">🔍 Browse Doctors</h2>
 
-            {/* AI Recommendation Toggle Button */}
             <button
               onClick={() => {
                 if (showAIRecommendation) {
@@ -432,7 +454,6 @@ const PatientDashboard = () => {
             </button>
           </div>
 
-          {/* AI Recommendation Banner */}
           {showAIRecommendation && (
             <div className="mb-2 p-2 bg-green-50 border border-green-200 rounded-lg">
               <p className="text-green-700 font-semibold">
@@ -441,12 +462,10 @@ const PatientDashboard = () => {
             </div>
           )}
 
-          {/* AI Recommendation Component */}
           {showAIRecommendation && (
             <AIRecommendation onDoctorsFound={handleAIRecommendation} />
           )}
 
-          {/* Normal Search Form - Only show when AI is off */}
           {!showAIRecommendation && (
             <form onSubmit={handleSearch} className="mb-6 flex space-x-4">
               <input
@@ -465,7 +484,6 @@ const PatientDashboard = () => {
             </form>
           )}
 
-          {/* Doctors List */}
           <div className="grid gap-4 ">
             {doctors.length > 0 ? (
               doctors.map((doc) => {
@@ -502,7 +520,6 @@ const PatientDashboard = () => {
                       <strong>Fee:</strong> ₹{doc.consultationFee}
                     </p>
                     
-                    {/* Mobile-only: show 30% advance amount */}
                     <p className="text-sm text-gray-600 block md:hidden">
                       <strong>Advance (30%):</strong> ₹{Math.round((doc.consultationFee || 500) * 0.3)}
                     </p>
@@ -512,6 +529,7 @@ const PatientDashboard = () => {
                         onClick={() => {
                           setSelectedDoctor(doc);
                           fetchAvailableSlots(doc._id);
+                          setAppointmentType('clinic');
                           setShowModal(true);
                         }}
                         className="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700"
@@ -572,7 +590,6 @@ const PatientDashboard = () => {
           </div>
         </div>
 
-        {/* Right Side - Appointment History */}
         <div>
           <h2 className="text-xl font-bold mb-4 text-blue-700">📝 Appointment History</h2>
 
@@ -581,19 +598,38 @@ const PatientDashboard = () => {
           ) : (
             <div className="space-y-4">
               {history.map((a) => {
-                console.log("Appointment Data:", a);
                 const fee = a.doctor?.consultationFee;
-                console.log("Appointment Fee:", fee);
                 const advance = Math.round(fee * 0.3);
                 const balance = fee - advance;
+                
                 return (
                 <div key={a._id} className="bg-white border rounded-xl p-4 shadow-sm task-card">
                   <div className="flex justify-between items-start">
                     <div className="flex-1">
-                      <p><strong>Doctor:</strong> Dr. {a.doctor?.name}</p>
+                      <div className="flex items-center gap-2 mb-2">
+                        <p><strong>Doctor:</strong> Dr. {a.doctor?.name}</p>
+                        <span className={`px-2 py-1 rounded text-xs ${
+                          a.appointmentType === 'video' 
+                            ? 'bg-purple-100 text-purple-800' 
+                            : 'bg-blue-100 text-blue-800'
+                        }`}>
+                          {a.appointmentType === 'video' ? '📹 Video' : '🏥 Clinic'}
+                        </span>
+                      </div>
+                      
                       <p><strong>Date:</strong> {a.date}</p>
                       <p><strong>Time:</strong> {a.startTime} - {a.endTime}</p>
-                      <p><strong>Clinic:</strong> {a.doctor?.clinicName}</p>
+                      
+                      {a.appointmentType === 'clinic' && (
+                        <p><strong>Clinic:</strong> {a.doctor?.clinicName}</p>
+                      )}
+                      
+                      {a.appointmentType === 'video' && a.status === 'confirmed' && (
+                        <p className="text-purple-600 text-sm">
+                          <strong>Video Link:</strong> Available 10 mins before appointment
+                        </p>
+                      )}
+
                       <p><strong>Status:</strong>
                         <span className={`ml-2 font-semibold ${a.status === 'confirmed' ? 'text-green-600' :
                             a.status === 'rejected' ? 'text-red-600' :
@@ -602,7 +638,7 @@ const PatientDashboard = () => {
                                   'text-gray-600'
                           }`}>
                           {a.status.toUpperCase()}
-                          {/* Payment Status Display */}
+                          
                           {a.paymentId && a.status === 'pending' && (
                             <span className="text-orange-600"> • 30% ADVANCE PAID</span>
                           )}
@@ -615,7 +651,6 @@ const PatientDashboard = () => {
                         </span>
                       </p>
 
-                      {/* Payment Information */}
                       {a.paymentId && (
                         <div className="mt-2 text-sm">
                           {a.status === 'pending' && (
@@ -637,8 +672,26 @@ const PatientDashboard = () => {
                       )}
                     </div>
 
-                    <div className="flex flex-col gap-2 ml-4 mt-8 mr-2">
-                      {/* Pending + No Payment = Cancel Only */}
+                    <div className="flex flex-col gap-2 ml-4 mt-2 mr-2">
+                      {a.appointmentType === 'video' && a.status === 'confirmed' && (
+                        <button
+                          onClick={() => handleVideoCallJoin(a)}
+                          disabled={loading}
+                          className="bg-purple-600 text-white px-3 py-2 rounded text-sm hover:bg-purple-700 disabled:opacity-50 flex items-center gap-2"
+                        >
+                          {loading ? (
+                            <>
+                              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                              Checking...
+                            </>
+                          ) : (
+                            <>
+                              📹 Join Video Call
+                            </>
+                          )}
+                        </button>
+                      )}
+
                       {a.status === "pending" && !a.paymentId && (
                         <button
                           onClick={() => handleCancel(a._id)}
@@ -649,7 +702,6 @@ const PatientDashboard = () => {
                         </button>
                       )}
 
-                      {/* Pending + Advance Paid = Wait for Doctor (No cancel option) */}
                       {a.status === "pending" && a.paymentId && (
                         <div className="text-center">
                           <span className="text-orange-600 font-semibold text-sm">30% Paid</span>
@@ -657,17 +709,15 @@ const PatientDashboard = () => {
                         </div>
                       )}
 
-                      {/* Confirmed + Advance Paid = Pay Balance */}
                       {a.status === "confirmed" && a.paymentId && (
                         <button
-                          onClick={() => handleBalancePayment(a._id,balance)}
+                          onClick={() => handleBalancePayment(a._id, balance)}
                           className="bg-orange-600 text-white px-3 py-1 rounded hover:bg-orange-700 text-sm"
                         >
                           Pay 70% Balance
                         </button>
                       )}
 
-                      {/* Completed = Fully Paid */}
                       {a.status === "completed" && (
                         <div className="text-center">
                           <span className="text-green-600 font-semibold text-sm"> Completed</span>
@@ -675,7 +725,6 @@ const PatientDashboard = () => {
                         </div>
                       )}
 
-                      {/* Rejected = Refund Info */}
                       {a.status === "rejected" && a.paymentId && (
                         <div className="text-center">
                           <span className="text-red-600 font-semibold text-sm">Rejected</span>
@@ -692,7 +741,6 @@ const PatientDashboard = () => {
         </div>
       </div>
 
-      {/* AI Chatbot Floating Button */}
       <div className="fixed bottom-6 right-6 z-40">
         <button
           onClick={() => setShowChatbot(true)}
@@ -703,7 +751,112 @@ const PatientDashboard = () => {
         </button>
       </div>
 
-      {/* AI Chatbot Modal */}
+      {showModal && selectedDoctor && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+            <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-t-2xl px-6 py-4 mb-6">
+              <h3 className="text-xl font-semibold text-center">
+                Book Appointment - Dr. {selectedDoctor.name}
+              </h3>
+              <p className="text-sm text-center opacity-90 mt-1">
+                {selectedDoctor.specialization}
+              </p>
+            </div>
+
+            <div className="mb-6">
+              <label className="block text-sm font-medium text-gray-700 mb-3">
+                Consultation Type
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  onClick={() => setAppointmentType('clinic')}
+                  className={`p-3 border-2 rounded-lg text-center transition-all ${
+                    appointmentType === 'clinic'
+                      ? 'border-blue-500 bg-blue-50'
+                      : 'border-gray-200 hover:border-gray-300'
+                  }`}
+                >
+                  <div className="text-xl mb-1">🏥</div>
+                  <div className="font-semibold text-sm">Clinic Visit</div>
+                  <div className="text-xs text-gray-500 mt-1">Visit clinic</div>
+                </button>
+
+                <button
+                  onClick={() => setAppointmentType('video')}
+                  className={`p-3 border-2 rounded-lg text-center transition-all ${
+                    appointmentType === 'video'
+                      ? 'border-blue-500 bg-blue-50'
+                      : 'border-gray-200 hover:border-gray-300'
+                  }`}
+                >
+                  <div className="text-xl mb-1">📹</div>
+                  <div className="font-semibold text-sm">Video Call</div>
+                  <div className="text-xs text-gray-500 mt-1">Online consultation</div>
+                </button>
+              </div>
+              
+              {appointmentType === 'video' && (
+                <p className="text-xs text-blue-600 mt-2 text-center">
+                  Video link will be shared after doctor confirmation
+                </p>
+              )}
+              {appointmentType === 'clinic' && (
+                <p className="text-xs text-green-600 mt-2 text-center">
+                  Visit clinic at scheduled time
+                </p>
+              )}
+            </div>
+
+            <div className="max-h-60 overflow-y-auto mb-4">
+              <h4 className="font-semibold text-gray-700 mb-3">Available Slots</h4>
+              {availableSlots.length > 0 ? (
+                <div className="space-y-2">
+                  {availableSlots.map((slot, index) => (
+                    <div
+                      key={index}
+                      className="flex justify-between items-center p-3 border border-gray-200 rounded-lg hover:bg-blue-50 transition"
+                    >
+                      <div className="flex-1">
+                        <p className="font-semibold text-gray-800">{slot.day}</p>
+                        <p className="text-sm text-gray-600">
+                          {slot.startTime} - {slot.endTime}
+                        </p>
+                        {slot.date && (
+                          <p className="text-xs text-gray-500">Date: {slot.date}</p>
+                        )}
+                      </div>
+                      <button
+                        onClick={() => handleBookAppointment(slot)}
+                        disabled={loading}
+                        className="bg-green-600 text-white px-3 py-2 rounded text-sm hover:bg-green-700 disabled:opacity-50"
+                      >
+                        {loading ? "Booking..." : "Book"}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-4">
+                  <p className="text-gray-500">No available slots found.</p>
+                  <p className="text-sm text-gray-400 mt-2">
+                    Doctor hasn't set availability or all slots are booked.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex justify-end space-x-3">
+              <button
+                onClick={() => setShowModal(false)}
+                className="px-4 py-2 rounded-md bg-gray-300 hover:bg-gray-400 text-gray-800 transition"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showChatbot && (
         <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50 ">
           <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4">
@@ -787,69 +940,6 @@ const PatientDashboard = () => {
         </div>
       )}
 
-      {/* Available Slots Modal */}
-      {showModal && selectedDoctor && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
-            <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-t-2xl px-6 py-4 mb-6">
-              <h3 className="text-xl font-semibold text-center">
-                Available Slots - Dr. {selectedDoctor.name}
-              </h3>
-              <p className="text-sm text-center opacity-90 mt-1">
-                {selectedDoctor.specialization}
-              </p>
-            </div>
-
-            <div className="max-h-80 overflow-y-auto">
-              {availableSlots.length > 0 ? (
-                <div className="space-y-3">
-                  {availableSlots.map((slot, index) => (
-                    <div
-                      key={index}
-                      className="flex justify-between items-center p-3 border border-gray-200 rounded-lg hover:bg-blue-50 transition"
-                    >
-                      <div className="flex-1">
-                        <p className="font-semibold text-gray-800">{slot.day}</p>
-                        <p className="text-sm text-gray-600">
-                          {slot.startTime} - {slot.endTime}
-                        </p>
-                        {slot.date && (
-                          <p className="text-xs text-gray-500">Date: {slot.date}</p>
-                        )}
-                      </div>
-                      <button
-                        onClick={() => handleBookAppointment(slot)}
-                        disabled={loading}
-                        className="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 disabled:opacity-50 ml-3"
-                      >
-                        {loading ? "Booking..." : "Book"}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-8">
-                  <p className="text-gray-500">No available slots found.</p>
-                  <p className="text-sm text-gray-400 mt-2">
-                    Doctor hasn't set availability or all slots are booked.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div className="flex justify-end mt-6">
-              <button
-                onClick={() => setShowModal(false)}
-                className="px-4 py-2 rounded-md bg-gray-300 hover:bg-gray-400 text-gray-800 transition"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Feedback Modal */}
       {showFeedbackModal && selectedDoctor && (
         <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
           <div className="bg-white p-6 rounded-xl shadow-lg w-full max-w-md relative">
