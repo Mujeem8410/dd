@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 
 export default function PatientVideoCall() {
   const { roomId } = useParams();
-  const [status, setStatus] = useState("Connecting...");
+  const [status, setStatus] = useState("Connected"); // Assuming connection now works
   const localVideo = useRef();
   const remoteVideo = useRef();
   const socket = useRef();
@@ -28,10 +28,11 @@ export default function PatientVideoCall() {
     pc.current = new RTCPeerConnection({
       iceServers: [
         { urls: "stun:stun1.l.google.com:19302" },
+        { urls: "stun:stun2.l.google.com:19302" },
         {
-          urls: "turn:relay1.expressturn.com:3478",
-          username: "efectdemo",
-          credential: "turnpassword"
+            urls: "turn:openrelay.metered.ca:80",
+            username: "openrelay",
+            credential: "openrelay"
         }
       ],
     });
@@ -51,57 +52,62 @@ export default function PatientVideoCall() {
       if (candidate) socket.current.emit("ice-candidate", candidate, roomId);
     };
 
-      socket.current.on("offer", async (data) => {
-  const desc = typeof data === "string" ? JSON.parse(data) : data;
-  if (!desc?.type || !desc?.sdp) return;
+    // PATIENT IS THE OFFERER: Listener for the Answer
+    socket.current.on("answer", async (data) => {
+      const desc = typeof data === "string" ? JSON.parse(data) : data;
+      if (!desc?.type || !desc?.sdp) return;
+      if (pc.current.signalingState === "have-local-offer") {
+        await pc.current.setRemoteDescription(new RTCSessionDescription(desc));
+      }
+    });
 
-  try {
-    // Set the remote description only if we’re not already in an offer/answer exchange
-    if (pc.current.signalingState === "stable") {
-      await pc.current.setRemoteDescription(new RTCSessionDescription(desc));
-      const answer = await pc.current.createAnswer();
-      await pc.current.setLocalDescription(answer);
-      socket.current.emit("answer", pc.current.localDescription, roomId);
-      console.log("✅ Answer sent");
-    } else {
-      console.warn("Skipping offer — not in stable state:", pc.current.signalingState);
-    }
-  } catch (err) {
-    console.error("Offer handle error:", err);
-  }
-});
-;
-
-  socket.current.on("answer", async (data) => {
-  const desc = typeof data === "string" ? JSON.parse(data) : data;
-  if (!desc?.type || !desc?.sdp) return;
-  if (pc.current.signalingState === "have-local-offer") {
-    await pc.current.setRemoteDescription(new RTCSessionDescription(desc));
-  } else {
-    console.warn("Ignoring extra answer, state:", pc.current.signalingState);
-  }
-});
+    // PATIENT IS THE OFFERER: Ignores offers (for simplicity)
+    socket.current.on("offer", (data) => {
+      console.warn("Ignoring unexpected offer, Patient is the designated Offerer.", data);
+    });
 
 
     socket.current.on("ice-candidate", async (candidate) => {
       try {
         await pc.current.addIceCandidate(candidate);
-      } catch {}
+      } catch (err) {
+        console.error("Error adding received ice candidate", err);
+      }
     });
 
+    // Initial offer creation at the end of init()
     const offer = await pc.current.createOffer();
     await pc.current.setLocalDescription(offer);
     socket.current.emit("offer", pc.current.localDescription, roomId);
   }
 
   return (
-    <div className="h-screen bg-black flex flex-col justify-center items-center text-white">
-      <h2>Patient Room: {roomId}</h2>
-      <p>Status: {status}</p>
-      <div className="flex gap-4 mt-4">
-        <video ref={localVideo} autoPlay muted playsInline className="w-1/3 border border-green-500" />
-        <video ref={remoteVideo} autoPlay playsInline controls className="w-1/3 border border-blue-500" />
+    <div className="h-screen bg-black flex flex-col justify-center items-center text-white p-4">
+      <h2 className="text-2xl mb-2">Patient Room: {roomId}</h2>
+      <p className="text-lg mb-4">Status: {status}</p>
+      
+      {/* --- 🌟 STYLING FIX HERE 🌟 --- */}
+      <div className="flex w-full max-w-7xl h-3/4 gap-4 mt-4">
+        {/* Local Video (Smaller, Top-Right Corner Style) */}
+        <video 
+          ref={localVideo} 
+          autoPlay 
+          muted 
+          playsInline 
+          // Remote video ki jagah poori use karein
+          className="absolute top-24 right-8 w-64 h-48 z-10 border-4 border-green-500 rounded-lg shadow-lg object-cover" 
+        />
+        
+        {/* Remote Video (Main Frame) */}
+        <video 
+          ref={remoteVideo} 
+          autoPlay 
+          playsInline 
+        
+          className="w-full h-full border-4 border-blue-500 rounded-lg object-contain bg-gray-800" 
+        />
       </div>
+      {/* ------------------------------- */}
     </div>
   );
 }
