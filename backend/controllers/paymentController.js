@@ -58,6 +58,12 @@ exports.verifyPayment = async (req, res) => {
           message: "30% Advance payment successful! Waiting for doctor confirmation.", 
           appointment 
         });
+
+        // Emit notification
+        global.io.emit('notification', { 
+          message: `Advance payment received for appointment with Dr. ${appointment.doctor.name}`, 
+          type: 'success' 
+        });
         
       } else if (paymentType === "balance") {
         
@@ -68,6 +74,12 @@ exports.verifyPayment = async (req, res) => {
         res.json({ 
           message: "70% Balance payment successful! Appointment completed.", 
           appointment 
+        });
+
+        // Emit notification
+        global.io.emit('notification', { 
+          message: `Balance payment received and appointment completed with Dr. ${appointment.doctor.name}`, 
+          type: 'success' 
         });
       }
       

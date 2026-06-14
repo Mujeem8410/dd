@@ -1,8 +1,18 @@
 import React, { useState, useEffect } from "react";
 import { jwtDecode } from "jwt-decode";
+import {
+  FiCalendar,
+  FiClock,
+  FiMapPin,
+  FiMessageSquare,
+  FiSearch,
+  FiCpu,
+  FiStar,
+  FiVideo,
+  FiX,
+} from "react-icons/fi";
 import PatientNavbar from "../components/PatientNavbar";
 import API from "../utils/api";
-import "./common.css"
 import { toast } from "react-toastify";
 import Avatar from "../components/Avatar";
 import AIRecommendation from "../components/AIRecommendation";
@@ -26,10 +36,17 @@ const PatientDashboard = () => {
   const [showChatbot, setShowChatbot] = useState(false);
   const [chatMessages, setChatMessages] = useState([]);
   const [userMessage, setUserMessage] = useState("");
-  const [appointmentType, setAppointmentType] = useState('clinic');
+  const [appointmentType, setAppointmentType] = useState("clinic");
 
   const user = JSON.parse(localStorage.getItem("user"));
   const userId = user ? user.id : null;
+
+  const cardClass =
+    "rounded-[24px] border border-white/60 bg-white/90 shadow-2xl backdrop-blur-xl";
+  const sectionTitleClass =
+    "text-xs font-semibold uppercase tracking-[0.2em] text-slate-500";
+  const inputClass =
+    "w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-700 outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-100";
 
   const handleVideoCallJoin = async (appointment) => {
     try {
@@ -38,13 +55,17 @@ const PatientDashboard = () => {
       const accessData = accessRes.data;
 
       if (accessData.accessible) {
-        window.open(`/video-call/${appointment.roomId}`, '_blank', 'width=1200,height=700');
+        window.open(
+          `/video-call/${appointment.roomId}`,
+          "_blank",
+          "width=1200,height=700"
+        );
       } else {
         toast.info(accessData.message);
       }
     } catch (error) {
-      console.error('Video call access error:', error);
-      toast.error('Cannot join video call at this time');
+      console.error("Video call access error:", error);
+      toast.error("Cannot join video call at this time");
     } finally {
       setLoading(false);
     }
@@ -64,8 +85,8 @@ const PatientDashboard = () => {
   const handleSendMessage = async () => {
     if (!userMessage.trim()) return;
 
-    const newMessage = { text: userMessage, sender: 'user' };
-    setChatMessages(prev => [...prev, newMessage]);
+    const newMessage = { text: userMessage, sender: "user" };
+    setChatMessages((prev) => [...prev, newMessage]);
     setUserMessage("");
 
     try {
@@ -74,18 +95,18 @@ const PatientDashboard = () => {
 
       const aiResponse = {
         text: res.data.response,
-        sender: 'ai',
-        timestamp: new Date().toLocaleTimeString()
+        sender: "ai",
+        timestamp: new Date().toLocaleTimeString(),
       };
-      setChatMessages(prev => [...prev, aiResponse]);
+      setChatMessages((prev) => [...prev, aiResponse]);
     } catch (err) {
       console.error("AI Chatbot error:", err);
       const errorMessage = {
         text: "Sorry, I'm having trouble responding. Please try again.",
-        sender: 'ai',
-        timestamp: new Date().toLocaleTimeString()
+        sender: "ai",
+        timestamp: new Date().toLocaleTimeString(),
       };
-      setChatMessages(prev => [...prev, errorMessage]);
+      setChatMessages((prev) => [...prev, errorMessage]);
       toast.error("Failed to get AI response");
     } finally {
       setLoading(false);
@@ -93,7 +114,7 @@ const PatientDashboard = () => {
   };
 
   const handleKeyPress = (e) => {
-    if (e.key === 'Enter') {
+    if (e.key === "Enter") {
       handleSendMessage();
     }
   };
@@ -126,7 +147,7 @@ const PatientDashboard = () => {
   const handleBookAppointment = async (slot) => {
     try {
       setLoading(true);
-      
+
       const appointmentData = {
         doctor: selectedDoctor._id,
         patient: userId,
@@ -136,27 +157,28 @@ const PatientDashboard = () => {
         startTime: slot.startTime,
         endTime: slot.endTime,
         status: "pending",
-        appointmentType: appointmentType, 
-        appointmentSource: "website"
+        appointmentType,
+        appointmentSource: "website",
       };
 
       const res = await API.post("/patient/appointments", appointmentData);
 
-      if (appointmentType === 'video') {
+      if (appointmentType === "video") {
         try {
           const videoRes = await API.post("/video/create-session", {
-            appointmentId: res.data.appointment._id
+            appointmentId: res.data.appointment._id,
           });
           res.data.appointment.roomId = videoRes.data.roomId;
           res.data.appointment.meetingLink = `/video-call/${videoRes.data.roomId}`;
         } catch (videoError) {
           console.error("Video session creation failed:", videoError);
-          toast.warning("Appointment booked but video setup failed. Contact support.");
+          toast.warning(
+            "Appointment booked but video setup failed. Contact support."
+          );
         }
       }
 
       await handleAdvancePayment(res.data.appointment._id);
-
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to book appointment");
     } finally {
@@ -172,14 +194,16 @@ const PatientDashboard = () => {
     }
 
     try {
-      const fee = selectedDoctor?.consultationFee ? Number(selectedDoctor.consultationFee) : 500;
+      const fee = selectedDoctor?.consultationFee
+        ? Number(selectedDoctor.consultationFee)
+        : 500;
       const advancePercent = 0.3;
-      const advanceAmount = Math.round(fee * advancePercent); 
+      const advanceAmount = Math.round(fee * advancePercent);
 
       const { data: order } = await API.post("/payment/create-order", {
-        amount: advanceAmount, 
+        amount: advanceAmount,
         appointmentId,
-        paymentType: "advance"
+        paymentType: "advance",
       });
 
       const options = {
@@ -187,17 +211,25 @@ const PatientDashboard = () => {
         amount: order.amount,
         currency: "INR",
         name: "DocMeet",
-        description: `30% Advance for ${appointmentType === 'video' ? 'Video' : 'Clinic'} Appointment`,
+        description: `30% Advance for ${
+          appointmentType === "video" ? "Video" : "Clinic"
+        } Appointment`,
         order_id: order.id,
         handler: async (response) => {
           try {
             await API.post("/payment/verify-payment", {
               ...response,
               appointmentId,
-              paymentType: "advance"
+              paymentType: "advance",
             });
 
-            toast.success(`30% Advance payment successful! ${appointmentType === 'video' ? 'Video call link will be available after doctor confirmation.' : 'Waiting for doctor confirmation.'}`);
+            toast.success(
+              `30% Advance payment successful! ${
+                appointmentType === "video"
+                  ? "Video call link will be available after doctor confirmation."
+                  : "Waiting for doctor confirmation."
+              }`
+            );
             setShowModal(false);
             fetchHistory();
           } catch (error) {
@@ -210,12 +242,12 @@ const PatientDashboard = () => {
           email: user.email,
           contact: user.mobile || "+919999999999",
         },
-        theme: { color: "#3399cc" },
+        theme: { color: "#2563eb" },
         modal: {
           ondismiss: function () {
             toast.info("Advance payment cancelled");
-          }
-        }
+          },
+        },
       };
 
       const rzp = new window.Razorpay(options);
@@ -227,7 +259,7 @@ const PatientDashboard = () => {
   };
 
   const handleBalancePayment = async (appointmentId, balance) => {
-    const appointment = history.find(a => a._id === appointmentId);
+    const appointment = history.find((a) => a._id === appointmentId);
 
     if (!appointment) {
       toast.error("Appointment not found");
@@ -242,9 +274,9 @@ const PatientDashboard = () => {
 
     try {
       const { data: order } = await API.post("/payment/create-order", {
-        amount: balance, 
+        amount: balance,
         appointmentId,
-        paymentType: "balance"
+        paymentType: "balance",
       });
 
       const options = {
@@ -252,14 +284,16 @@ const PatientDashboard = () => {
         amount: order.amount,
         currency: "INR",
         name: "DocMeet",
-        description: `70% Balance Payment for ${appointment.appointmentType === 'video' ? 'Video' : 'Clinic'} Appointment with Dr. ${appointment.doctor.name}`,
+        description: `70% Balance Payment for ${
+          appointment.appointmentType === "video" ? "Video" : "Clinic"
+        } Appointment with Dr. ${appointment.doctor.name}`,
         order_id: order.id,
         handler: async (response) => {
           try {
             await API.post("/payment/verify-payment", {
               ...response,
               appointmentId,
-              paymentType: "balance"
+              paymentType: "balance",
             });
 
             toast.success("70% Balance payment successful! Appointment completed.");
@@ -274,12 +308,12 @@ const PatientDashboard = () => {
           email: user.email,
           contact: user.mobile || "+919999999999",
         },
-        theme: { color: "#ff6b35" },
+        theme: { color: "#ea580c" },
         modal: {
           ondismiss: function () {
             toast.info("Balance payment cancelled");
-          }
-        }
+          },
+        },
       };
 
       const rzp = new window.Razorpay(options);
@@ -291,13 +325,13 @@ const PatientDashboard = () => {
   };
 
   const deleteReFetch = async () => {
-    doctors.forEach(doc => {
+    doctors.forEach((doc) => {
       fetchDoctorReviews(doc._id);
     });
   };
 
   const handleEdit = (id) => {
-    const review = doctorReviews[selectedDoctor._id]?.find(r => r._id === id);
+    const review = doctorReviews[selectedDoctor._id]?.find((r) => r._id === id);
     if (review) {
       setRating(review.rating);
       setComment(review.comment);
@@ -316,7 +350,7 @@ const PatientDashboard = () => {
     try {
       const res = await API.put(`/reviews/${editReviewId}`, {
         rating,
-        comment
+        comment,
       });
       toast.success(res.data.message);
       setShowFeedbackModal(false);
@@ -325,7 +359,9 @@ const PatientDashboard = () => {
       setEditReviewId(null);
       fetchDoctorReviews(selectedDoctor._id);
     } catch (err) {
-      toast.error("Failed to edit review: " + (err.response?.data?.message || err.message));
+      toast.error(
+        "Failed to edit review: " + (err.response?.data?.message || err.message)
+      );
     }
   };
 
@@ -342,7 +378,7 @@ const PatientDashboard = () => {
   const fetchDoctorReviews = async (doctorId) => {
     try {
       const res = await API.get(`/reviews/doctor/${doctorId}`);
-      setDoctorReviews(prev => ({ ...prev, [doctorId]: res.data }));
+      setDoctorReviews((prev) => ({ ...prev, [doctorId]: res.data }));
     } catch (err) {
       console.error("Failed to load reviews for", doctorId, err);
     }
@@ -355,7 +391,9 @@ const PatientDashboard = () => {
         <span
           key={i}
           onClick={() => setRating(i)}
-          className={`cursor-pointer text-2xl ${i <= rating ? "text-yellow-400" : "text-gray-400"}`}
+          className={`cursor-pointer text-2xl ${
+            i <= rating ? "text-yellow-400" : "text-slate-300"
+          }`}
         >
           ★
         </span>
@@ -377,7 +415,9 @@ const PatientDashboard = () => {
       setDoctors(res.data);
     } catch (err) {
       if (!err.response?.data?.message?.toLowerCase().includes("token")) {
-        toast.error(err.response?.data?.message || "Failed to fetch doctor details");
+        toast.error(
+          err.response?.data?.message || "Failed to fetch doctor details"
+        );
       }
     }
   };
@@ -389,8 +429,11 @@ const PatientDashboard = () => {
       const res = await API.get(`/patient/${id}/history`);
       setHistory(res.data);
     } catch (err) {
-      if (!err.response?.data?.message?.toLowerCase().includes("token"))
-        toast.error(err.response?.data?.message || "Failed to fetch appointment history");
+      if (!err.response?.data?.message?.toLowerCase().includes("token")) {
+        toast.error(
+          err.response?.data?.message || "Failed to fetch appointment history"
+        );
+      }
       setHistory([]);
     }
   };
@@ -402,7 +445,10 @@ const PatientDashboard = () => {
       toast.success(res.data.message);
       fetchHistory();
     } catch (err) {
-      toast.error("Failed to cancel appointment: " + (err.response?.data?.message || err.message));
+      toast.error(
+        "Failed to cancel appointment: " +
+          (err.response?.data?.message || err.message)
+      );
     } finally {
       setLoading(false);
     }
@@ -418,7 +464,7 @@ const PatientDashboard = () => {
 
   useEffect(() => {
     if (doctors.length > 0) {
-      doctors.forEach(doc => {
+      doctors.forEach((doc) => {
         fetchDoctorReviews(doc._id);
       });
     }
@@ -429,472 +475,710 @@ const PatientDashboard = () => {
     fetchDoctors();
   };
 
+  const totalAppointments = history.length;
+  const confirmedAppointments = history.filter(
+    (appointment) => appointment.status === "confirmed"
+  ).length;
+  const videoAppointments = history.filter(
+    (appointment) => appointment.appointmentType === "video"
+  ).length;
+
   return (
-    <div>
+    <div className="min-h-screen">
       <PatientNavbar />
 
-      <div className="p-4 flex flex-col gap-8 md:grid md:grid-cols-2 mt-20">
-        <div>
-          <div className="flex justify-between items-center mb-4">
-            <h2 className="text-2xl font-semibold">🔍 Browse Doctors</h2>
+      <div className="px-4 pb-10 pt-24 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl">
+          <div className={`${cardClass} overflow-hidden`}>
+            <div className="grid lg:grid-cols-[1.08fr_0.92fr]">
+              <div className="bg-gradient-to-br from-sky-700 via-blue-600 to-cyan-500 p-6 text-white lg:p-8">
+                <div className="mb-4 inline-flex rounded-full bg-white/15 px-3.5 py-1 text-[11px] font-semibold uppercase tracking-[0.2em]">
+                  Patient Workspace
+                </div>
+                <h1 className="text-[1.9rem] font-bold leading-tight sm:text-[2.2rem]">
+                  Discover doctors and manage appointments with ease.
+                </h1>
+                <p className="mt-4 max-w-2xl text-sm leading-7 text-blue-50">
+                  Browse specialists, book clinic or video consultations, track
+                  your appointment journey, and get guided recommendations from
+                  one premium patient dashboard.
+                </p>
 
-            <button
-              onClick={() => {
-                if (showAIRecommendation) {
-                  resetToAllDoctors();
-                }
-                setShowAIRecommendation(!showAIRecommendation);
-              }}
-              className={`px-4 py-2 rounded-lg transition ${showAIRecommendation
-                ? 'bg-gray-600 text-white hover:bg-gray-700'
-                : 'bg-green-600 text-white hover:bg-green-700'
-                }`}
-            >
-              {showAIRecommendation ? '🔍 Show All Doctors' : '🤖 AI Recommendation'}
-            </button>
-          </div>
-
-          {showAIRecommendation && (
-            <div className="mb-2 p-2 bg-green-50 border border-green-200 rounded-lg">
-              <p className="text-green-700 font-semibold">
-                🧠 AI Recommended Doctors based on your symptoms
-              </p>
-            </div>
-          )}
-
-          {showAIRecommendation && (
-            <AIRecommendation onDoctorsFound={handleAIRecommendation} />
-          )}
-
-          {!showAIRecommendation && (
-            <form onSubmit={handleSearch} className="mb-6 flex space-x-4">
-              <input
-                type="text"
-                value={specialization}
-                onChange={(e) => setSpecialization(e.target.value)}
-                placeholder="Enter specialization (e.g. cardiologist)"
-                className="md:border border-gray-300 px-4 py-2 rounded w-full"
-              />
-              <button
-                type="submit"
-                className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition"
-              >
-                Search
-              </button>
-            </form>
-          )}
-
-          <div className="grid gap-4 ">
-            {doctors.length > 0 ? (
-              doctors.map((doc) => {
-                const reviews = doctorReviews[doc._id] || [];
-                const avgRating = reviews.length > 0
-                  ? (reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1)
-                  : 0;
-                const totalReviews = reviews.length;
-
-                return (
-                  <div key={doc._id} className="border rounded-lg p-4 shadow-sm bg-white task-card">
-                    <h3 className="text-lg font-bold text-blue-700 flex items-center">
-                      <span className="mr-2">
-                        <Avatar src={doc.profileImage} size={40} />
-                      </span>
-                      Dr. {doc.name}
-                      {avgRating > 0 && (
-                        <span className="ml-3 text-sm bg-green-100 text-green-800 px-2 py-1 rounded-full">
-                          ⭐ {avgRating} ({totalReviews} reviews)
-                        </span>
-                      )}
-                    </h3>
-                    <p className="text-gray-600 font-semibold mt-3">Specialization: {doc.specialization || "N/A"}</p>
-                    <p className="text-sm text-gray-600">
-                      <strong>Clinic:</strong> {doc.clinicName}
+                <div className="mt-6 grid gap-3 sm:grid-cols-3">
+                  <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-4">
+                    <p className="text-xs uppercase tracking-[0.18em] text-blue-100">
+                      Doctors
                     </p>
-                    <p className="text-sm text-gray-600">
-                      <strong>Address:</strong> {doc.clinicAddress}, {doc.city}
-                    </p>
-                    <p className="text-sm text-gray-600">
-                      <strong>Experience:</strong> {doc.experience}
-                    </p>
-                    <p className="text-sm text-gray-600">
-                      <strong>Fee:</strong> ₹{doc.consultationFee}
-                    </p>
-                    
-                    <p className="text-sm text-gray-600 block md:hidden">
-                      <strong>Advance (30%):</strong> ₹{Math.round((doc.consultationFee || 500) * 0.3)}
-                    </p>
-
-                    <div className="flex gap-2 mt-2">
-                      <button
-                        onClick={() => {
-                          setSelectedDoctor(doc);
-                          fetchAvailableSlots(doc._id);
-                          setAppointmentType('clinic');
-                          setShowModal(true);
-                        }}
-                        className="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700"
-                      >
-                        View Available Slots
-                      </button>
-
-                      <button
-                        onClick={() => {
-                          setSelectedDoctor(doc);
-                          setShowFeedbackModal(true);
-                        }}
-                        className="bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700"
-                      >
-                        Give Feedback
-                      </button>
-                    </div>
-
-                    {doctorReviews[doc._id] && doctorReviews[doc._id].length > 0 && (
-                      <div className="mt-2 text-sm bg-gray-100 p-2 rounded">
-                        <p className="font-medium text-gray-700">Recent Reviews:</p>
-                        {doctorReviews[doc._id].slice(0, 3).map((r, index) => (
-                          <div key={index} className="border-b py-1">
-                            <span className="font-semibold text-gray-800">{r.patient?.name || "Anonymous"}</span> -
-                            <span className="text-yellow-500 ml-1">{"★".repeat(r.rating)}</span>
-                            <p className="text-gray-600 italic">{r.comment}</p>
-                            {String(r.patient?._id) === userId && (
-                              <div className="flex space-x-2 mt-2">
-                                <button
-                                  className="px-3 py-1 bg-blue-500 text-white rounded hover:bg-blue-600"
-                                  onClick={() => handleEdit(r._id)}
-                                >
-                                  Edit
-                                </button>
-                                <button
-                                  className="px-3 py-1 bg-red-600 text-white rounded hover:bg-red-700"
-                                  onClick={() => handleDelete(r._id)}
-                                >
-                                  Delete
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                    <p className="mt-3 text-3xl font-bold">{doctors.length}</p>
                   </div>
-                );
-              })
-            ) : (
-              <p className="text-gray-500 text-center py-8">
-                {showAIRecommendation
-                  ? "No AI recommended doctors found. Try describing different symptoms."
-                  : "No doctors found. Try searching with different specialization."
-                }
-              </p>
-            )}
-          </div>
-        </div>
+                  <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-4">
+                    <p className="text-xs uppercase tracking-[0.18em] text-blue-100">
+                      Appointments
+                    </p>
+                    <p className="mt-3 text-3xl font-bold">
+                      {totalAppointments}
+                    </p>
+                  </div>
+                  <div className="rounded-2xl border border-white/20 bg-white/10 px-4 py-4">
+                    <p className="text-xs uppercase tracking-[0.18em] text-blue-100">
+                      Video Visits
+                    </p>
+                    <p className="mt-3 text-3xl font-bold">
+                      {videoAppointments}
+                    </p>
+                  </div>
+                </div>
+              </div>
 
-        <div>
-          <h2 className="text-xl font-bold mb-4 text-blue-700">📝 Appointment History</h2>
-
-          {history.length === 0 ? (
-            <p className="text-gray-500">No appointments found.</p>
-          ) : (
-            <div className="space-y-4">
-              {history.map((a) => {
-                const fee = a.doctor?.consultationFee;
-                const advance = Math.round(fee * 0.3);
-                const balance = fee - advance;
-                
-                return (
-                <div key={a._id} className="bg-white border rounded-xl p-4 shadow-sm task-card">
-                  <div className="flex justify-between items-start">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
-                        <p><strong>Doctor:</strong> Dr. {a.doctor?.name}</p>
-                        <span className={`px-2 py-1 rounded text-xs ${
-                          a.appointmentType === 'video' 
-                            ? 'bg-purple-100 text-purple-800' 
-                            : 'bg-blue-100 text-blue-800'
-                        }`}>
-                          {a.appointmentType === 'video' ? '📹 Video' : '🏥 Clinic'}
-                        </span>
-                      </div>
-                      
-                      <p><strong>Date:</strong> {a.date}</p>
-                      <p><strong>Time:</strong> {a.startTime} - {a.endTime}</p>
-                      
-                      {a.appointmentType === 'clinic' && (
-                        <p><strong>Clinic:</strong> {a.doctor?.clinicName}</p>
-                      )}
-                      
-                      {a.appointmentType === 'video' && a.status === 'confirmed' && (
-                        <p className="text-purple-600 text-sm">
-                          <strong>Video Link:</strong> Available 10 mins before appointment
-                        </p>
-                      )}
-
-                      <p><strong>Status:</strong>
-                        <span className={`ml-2 font-semibold ${a.status === 'confirmed' ? 'text-green-600' :
-                            a.status === 'rejected' ? 'text-red-600' :
-                              a.status === 'pending' ? 'text-yellow-600' :
-                                a.status === 'completed' ? 'text-blue-600' :
-                                  'text-gray-600'
-                          }`}>
-                          {a.status.toUpperCase()}
-                          
-                          {a.paymentId && a.status === 'pending' && (
-                            <span className="text-orange-600"> • 30% ADVANCE PAID</span>
-                          )}
-                          {a.paymentId && a.status === 'confirmed' && (
-                            <span className="text-orange-600"> • 30% ADVANCE PAID</span>
-                          )}
-                          {a.status === 'completed' && (
-                            <span className="text-green-600"> • 100% PAID</span>
-                          )}
-                        </span>
+              <div className="p-5 sm:p-6 lg:p-8">
+                <div className="rounded-[22px] border border-slate-200 bg-slate-50/80 p-5">
+                  <p className={sectionTitleClass}>Patient Overview</p>
+                  <h2 className="mt-2 text-2xl font-bold text-slate-900">
+                    Everything in one place
+                  </h2>
+                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                    <div className="rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+                      <p className="text-sm font-semibold text-slate-600">
+                        Confirmed
                       </p>
-
-                      {a.paymentId && (
-                        <div className="mt-2 text-sm">
-                          {a.status === 'pending' && (
-                            <p className="text-orange-600">
-                              30% Advance Paid (₹{advance}) • Waiting for doctor confirmation
-                            </p>
-                          )}
-                          {a.status === 'confirmed' && (
-                            <p className="text-orange-600">
-                              30% Advance Paid (₹{advance}) • Pay {Math.round(100 * (balance / fee))}% ({`₹${balance}`}) balance to complete
-                            </p>
-                          )}
-                          {a.status === 'completed' && (
-                            <p className="text-green-600">
-                              100% Payment Completed (₹{fee}) • Appointment finished
-                            </p>
-                          )}
-                        </div>
-                      )}
+                      <p className="mt-2 text-3xl font-bold text-slate-900">
+                        {confirmedAppointments}
+                      </p>
                     </div>
+                    <div className="rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm">
+                      <p className="text-sm font-semibold text-slate-600">
+                        Smart Assist
+                      </p>
+                      <p className="mt-2 text-sm font-semibold text-slate-900">
+                        AI doctor suggestions and chatbot support available
+                      </p>
+                    </div>
+                  </div>
 
-                    <div className="flex flex-col gap-2 ml-4 mt-2 mr-2">
-                      {a.appointmentType === 'video' && a.status === 'confirmed' && (
-                        <button
-                          onClick={() => handleVideoCallJoin(a)}
-                          disabled={loading}
-                          className="bg-purple-600 text-white px-3 py-2 rounded text-sm hover:bg-purple-700 disabled:opacity-50 flex items-center gap-2"
-                        >
-                          {loading ? (
-                            <>
-                              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                              Checking...
-                            </>
-                          ) : (
-                            <>
-                              📹 Join Video Call
-                            </>
-                          )}
-                        </button>
-                      )}
-
-                      {a.status === "pending" && !a.paymentId && (
-                        <button
-                          onClick={() => handleCancel(a._id)}
-                          className="bg-red-500 text-white px-3 py-1 rounded hover:bg-red-600 disabled:opacity-50 text-sm"
-                          disabled={loading}
-                        >
-                          Cancel
-                        </button>
-                      )}
-
-                      {a.status === "pending" && a.paymentId && (
-                        <div className="text-center">
-                          <span className="text-orange-600 font-semibold text-sm">30% Paid</span>
-                          <p className="text-xs text-gray-500 mt-1">Wait for Doctor</p>
-                        </div>
-                      )}
-
-                      {a.status === "confirmed" && a.paymentId && (
-                        <button
-                          onClick={() => handleBalancePayment(a._id, balance)}
-                          className="bg-orange-600 text-white px-3 py-1 rounded hover:bg-orange-700 text-sm"
-                        >
-                          Pay 70% Balance
-                        </button>
-                      )}
-
-                      {a.status === "completed" && (
-                        <div className="text-center">
-                          <span className="text-green-600 font-semibold text-sm"> Completed</span>
-                          <p className="text-xs text-gray-500 mt-1">Fully Paid</p>
-                        </div>
-                      )}
-
-                      {a.status === "rejected" && a.paymentId && (
-                        <div className="text-center">
-                          <span className="text-red-600 font-semibold text-sm">Rejected</span>
-                          <p className="text-xs text-gray-500 mt-1">Refund Initiated</p>
-                        </div>
-                      )}
+                  <div className="mt-5 space-y-3">
+                    <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
+                      <p className="text-sm font-semibold text-slate-800">
+                        Search by specialization or use AI recommendations.
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
+                      <p className="text-sm font-semibold text-slate-800">
+                        Pay your advance online and track appointment status.
+                      </p>
+                    </div>
+                    <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3">
+                      <p className="text-sm font-semibold text-slate-800">
+                        Join video consultations and leave doctor feedback.
+                      </p>
                     </div>
                   </div>
                 </div>
-              );
-            })}
+              </div>
             </div>
-          )}
+          </div>
+
+          <div className="mt-6 grid gap-6 xl:grid-cols-[1.02fr_0.98fr]">
+            <div className={`${cardClass} p-5 sm:p-6`}>
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className={sectionTitleClass}>Find Care</p>
+                  <h2 className="mt-2 flex items-center gap-2 text-2xl font-bold text-slate-900">
+                    <FiSearch className="text-blue-600" />
+                    Browse Doctors
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Explore specialists and choose how you want to consult.
+                  </p>
+                </div>
+
+                <button
+                  onClick={() => {
+                    if (showAIRecommendation) {
+                      resetToAllDoctors();
+                    }
+                    setShowAIRecommendation(!showAIRecommendation);
+                  }}
+                  className={`rounded-2xl px-4 py-2.5 text-sm font-semibold transition ${
+                    showAIRecommendation
+                      ? "bg-slate-700 text-white hover:bg-slate-800"
+                      : "bg-emerald-600 text-white hover:bg-emerald-700"
+                  }`}
+                >
+                  {showAIRecommendation ? "Show All Doctors" : "AI Recommendation"}
+                </button>
+              </div>
+
+              {showAIRecommendation && <AIRecommendation onDoctorsFound={handleAIRecommendation} />}
+
+              {!showAIRecommendation && (
+                <form
+                  onSubmit={handleSearch}
+                  className="mb-6 rounded-[22px] border border-slate-200 bg-slate-50 p-4"
+                >
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <input
+                      type="text"
+                      value={specialization}
+                      onChange={(e) => setSpecialization(e.target.value)}
+                      placeholder="Enter specialization e.g. cardiologist"
+                      className={inputClass}
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-2xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
+                    >
+                      Search
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="grid gap-4">
+                {doctors.length > 0 ? (
+                  doctors.map((doc) => {
+                    const reviews = doctorReviews[doc._id] || [];
+                    const avgRating =
+                      reviews.length > 0
+                        ? (
+                            reviews.reduce((sum, review) => sum + review.rating, 0) /
+                            reviews.length
+                          ).toFixed(1)
+                        : 0;
+                    const totalReviews = reviews.length;
+
+                    return (
+                      <div
+                        key={doc._id}
+                        className="rounded-[22px] border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
+                      >
+                        <div className="flex flex-col gap-4">
+                          <div className="flex flex-wrap items-start justify-between gap-4">
+                            <div className="flex items-start gap-3">
+                              <Avatar src={doc.profileImage} size={54} />
+                              <div>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <h3 className="text-lg font-bold text-slate-900">
+                                    Dr. {doc.name}
+                                  </h3>
+                                  {avgRating > 0 && (
+                                    <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                                      ★ {avgRating} ({totalReviews} reviews)
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="mt-1 text-sm font-semibold text-blue-600">
+                                  {doc.specialization || "General Specialist"}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="rounded-2xl bg-blue-50 px-4 py-3 text-right">
+                              <p className="text-xs uppercase tracking-[0.18em] text-blue-500">
+                                Consultation Fee
+                              </p>
+                              <p className="mt-1 text-xl font-bold text-slate-900">
+                                ₹{doc.consultationFee}
+                              </p>
+                              <p className="text-xs text-slate-500">
+                                Advance: ₹
+                                {Math.round((doc.consultationFee || 500) * 0.3)}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="grid gap-3 text-sm text-slate-600 sm:grid-cols-2">
+                            <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+                              <p>
+                                <span className="font-semibold text-slate-800">
+                                  Clinic:
+                                </span>{" "}
+                                {doc.clinicName}
+                              </p>
+                              <p className="mt-1 flex items-start gap-2">
+                                <FiMapPin className="mt-0.5 text-blue-500" />
+                                <span>
+                                  {doc.clinicAddress}, {doc.city}
+                                </span>
+                              </p>
+                            </div>
+                            <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+                              <p>
+                                <span className="font-semibold text-slate-800">
+                                  Experience:
+                                </span>{" "}
+                                {doc.experience}
+                              </p>
+                              <p className="mt-1">
+                                <span className="font-semibold text-slate-800">
+                                  Qualification:
+                                </span>{" "}
+                                {doc.qualification || "N/A"}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap gap-3">
+                            <button
+                              onClick={() => {
+                                setSelectedDoctor(doc);
+                                fetchAvailableSlots(doc._id);
+                                setAppointmentType("clinic");
+                                setShowModal(true);
+                              }}
+                              className="rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700"
+                            >
+                              View Available Slots
+                            </button>
+
+                            <button
+                              onClick={() => {
+                                setSelectedDoctor(doc);
+                                setShowFeedbackModal(true);
+                              }}
+                              className="rounded-2xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+                            >
+                              Give Feedback
+                            </button>
+                          </div>
+
+                          {doctorReviews[doc._id] &&
+                            doctorReviews[doc._id].length > 0 && (
+                              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                                <p className="mb-3 text-sm font-semibold text-slate-800">
+                                  Recent Reviews
+                                </p>
+                                <div className="space-y-3">
+                                  {doctorReviews[doc._id]
+                                    .slice(0, 3)
+                                    .map((review, index) => (
+                                      <div
+                                        key={index}
+                                        className="rounded-2xl bg-white px-4 py-3 shadow-sm"
+                                      >
+                                        <div className="flex flex-wrap items-center justify-between gap-2">
+                                          <p className="font-semibold text-slate-800">
+                                            {review.patient?.name || "Anonymous"}
+                                          </p>
+                                          <p className="text-yellow-500">
+                                            {"★".repeat(review.rating)}
+                                          </p>
+                                        </div>
+                                        <p className="mt-1 text-sm italic text-slate-600">
+                                          {review.comment}
+                                        </p>
+                                        {String(review.patient?._id) === userId && (
+                                          <div className="mt-3 flex gap-2">
+                                            <button
+                                              className="rounded-xl bg-blue-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-blue-700"
+                                              onClick={() => handleEdit(review._id)}
+                                            >
+                                              Edit
+                                            </button>
+                                            <button
+                                              className="rounded-xl bg-rose-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-rose-700"
+                                              onClick={() => handleDelete(review._id)}
+                                            >
+                                              Delete
+                                            </button>
+                                          </div>
+                                        )}
+                                      </div>
+                                    ))}
+                                </div>
+                              </div>
+                            )}
+                        </div>
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="rounded-[22px] border border-dashed border-slate-300 bg-slate-50 px-5 py-12 text-center">
+                    <p className="text-base font-semibold text-slate-700">
+                      {showAIRecommendation
+                        ? "No AI recommended doctors found."
+                        : "No doctors found."}
+                    </p>
+                    <p className="mt-2 text-sm text-slate-500">
+                      {showAIRecommendation
+                        ? "Try describing different symptoms for a better match."
+                        : "Try another specialization search."}
+                    </p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className={`${cardClass} p-5 sm:p-6`}>
+              <div className="mb-5 flex items-end justify-between gap-3">
+                <div>
+                  <p className={sectionTitleClass}>Your Journey</p>
+                  <h2 className="mt-2 flex items-center gap-2 text-2xl font-bold text-slate-900">
+                    <FiCalendar className="text-blue-600" />
+                    Appointment History
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-600">
+                    Track booking status, payments, and upcoming consultations.
+                  </p>
+                </div>
+              </div>
+
+              {history.length === 0 ? (
+                <div className="rounded-[22px] border border-dashed border-slate-300 bg-slate-50 px-5 py-12 text-center">
+                  <p className="text-base font-semibold text-slate-700">
+                    No appointments found
+                  </p>
+                  <p className="mt-2 text-sm text-slate-500">
+                    Your booked consultations will appear here.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {history.map((appointment) => {
+                    const fee = appointment.doctor?.consultationFee;
+                    const advance = Math.round(fee * 0.3);
+                    const balance = fee - advance;
+
+                    return (
+                      <div
+                        key={appointment._id}
+                        className="rounded-[22px] border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
+                      >
+                        <div className="flex flex-col gap-4">
+                          <div className="flex flex-wrap items-start justify-between gap-4">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-lg font-semibold text-slate-900">
+                                  Dr. {appointment.doctor?.name}
+                                </p>
+                                <span
+                                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                                    appointment.appointmentType === "video"
+                                      ? "bg-violet-100 text-violet-700"
+                                      : "bg-blue-100 text-blue-700"
+                                  }`}
+                                >
+                                  {appointment.appointmentType === "video"
+                                    ? "Video"
+                                    : "Clinic"}
+                                </span>
+                              </div>
+                              <div className="mt-3 grid gap-2 text-sm text-slate-600 sm:grid-cols-2">
+                                <p>
+                                  <span className="font-semibold text-slate-800">
+                                    Date:
+                                  </span>{" "}
+                                  {appointment.date}
+                                </p>
+                                <p>
+                                  <span className="font-semibold text-slate-800">
+                                    Time:
+                                  </span>{" "}
+                                  {appointment.startTime} - {appointment.endTime}
+                                </p>
+                                {appointment.appointmentType === "clinic" && (
+                                  <p className="sm:col-span-2">
+                                    <span className="font-semibold text-slate-800">
+                                      Clinic:
+                                    </span>{" "}
+                                    {appointment.doctor?.clinicName}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+
+                            <div className="rounded-2xl bg-slate-50 px-4 py-3">
+                              <p className="text-xs uppercase tracking-[0.18em] text-slate-400">
+                                Status
+                              </p>
+                              <p
+                                className={`mt-1 text-sm font-semibold ${
+                                  appointment.status === "confirmed"
+                                    ? "text-emerald-600"
+                                    : appointment.status === "rejected"
+                                    ? "text-rose-600"
+                                    : appointment.status === "pending"
+                                    ? "text-amber-600"
+                                    : appointment.status === "completed"
+                                    ? "text-blue-600"
+                                    : "text-slate-600"
+                                }`}
+                              >
+                                {appointment.status.toUpperCase()}
+                              </p>
+                            </div>
+                          </div>
+
+                          {appointment.appointmentType === "video" &&
+                            appointment.status === "confirmed" && (
+                              <div className="rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-700">
+                                Video link becomes available shortly before the
+                                appointment.
+                              </div>
+                            )}
+
+                          {appointment.paymentId && (
+                            <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                              {appointment.status === "pending" && (
+                                <p>
+                                  30% advance paid (₹{advance}) • waiting for doctor
+                                  confirmation
+                                </p>
+                              )}
+                              {appointment.status === "confirmed" && (
+                                <p>
+                                  30% advance paid (₹{advance}) • pay remaining 70%
+                                  balance (₹{balance})
+                                </p>
+                              )}
+                              {appointment.status === "completed" && (
+                                <p>100% payment completed (₹{fee}) • appointment finished</p>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="flex flex-wrap gap-3">
+                            {appointment.appointmentType === "video" &&
+                              appointment.status === "confirmed" && (
+                                <button
+                                  onClick={() => handleVideoCallJoin(appointment)}
+                                  disabled={loading}
+                                  className="inline-flex items-center gap-2 rounded-2xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-700 disabled:opacity-50"
+                                >
+                                  {loading ? (
+                                    <>
+                                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                                      Checking...
+                                    </>
+                                  ) : (
+                                    <>
+                                      <FiVideo size={16} />
+                                      Join Video Call
+                                    </>
+                                  )}
+                                </button>
+                              )}
+
+                            {appointment.status === "pending" && !appointment.paymentId && (
+                              <button
+                                onClick={() => handleCancel(appointment._id)}
+                                className="rounded-2xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50"
+                                disabled={loading}
+                              >
+                                Cancel Appointment
+                              </button>
+                            )}
+
+                            {appointment.status === "confirmed" && appointment.paymentId && (
+                              <button
+                                onClick={() =>
+                                  handleBalancePayment(appointment._id, balance)
+                                }
+                                className="rounded-2xl bg-orange-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-700"
+                              >
+                                Pay 70% Balance
+                              </button>
+                            )}
+
+                            {appointment.status === "pending" && appointment.paymentId && (
+                              <span className="rounded-2xl bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-700">
+                                30% Paid • Waiting for Doctor
+                              </span>
+                            )}
+
+                            {appointment.status === "completed" && (
+                              <span className="rounded-2xl bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700">
+                                Completed • Fully Paid
+                              </span>
+                            )}
+
+                            {appointment.status === "rejected" && appointment.paymentId && (
+                              <span className="rounded-2xl bg-rose-50 px-4 py-2.5 text-sm font-semibold text-rose-700">
+                                Rejected • Refund Initiated
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
-      <div className="fixed bottom-6 right-6 z-40">
+      <div className="fixed bottom-5 right-5 z-40 sm:bottom-6 sm:right-6">
         <button
           onClick={() => setShowChatbot(true)}
-          className="bg-blue-600 text-white p-4 rounded-full shadow-lg hover:bg-blue-700 transition-all duration-300 flex items-center justify-center"
-          style={{ width: '60px', height: '60px' }}
+          className="flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-cyan-500 text-white shadow-2xl shadow-blue-300 transition hover:-translate-y-0.5 hover:shadow-blue-400"
         >
-          <span className="text-xl">🤖</span>
+                    <FiCpu size={24} />
         </button>
       </div>
 
       {showModal && selectedDoctor && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
-            <div className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-t-2xl px-6 py-4 mb-6">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 px-4 backdrop-blur-sm">
+          <div className="w-full max-w-lg overflow-hidden rounded-[26px] border border-white/60 bg-white shadow-2xl">
+            <div className="bg-gradient-to-r from-blue-600 to-cyan-500 px-6 py-5 text-white">
               <h3 className="text-xl font-semibold text-center">
                 Book Appointment - Dr. {selectedDoctor.name}
               </h3>
-              <p className="text-sm text-center opacity-90 mt-1">
+              <p className="mt-1 text-center text-sm opacity-90">
                 {selectedDoctor.specialization}
               </p>
             </div>
 
-            <div className="mb-6">
-              <label className="block text-sm font-medium text-gray-700 mb-3">
-                Consultation Type
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                <button
-                  onClick={() => setAppointmentType('clinic')}
-                  className={`p-3 border-2 rounded-lg text-center transition-all ${
-                    appointmentType === 'clinic'
-                      ? 'border-blue-500 bg-blue-50'
-                      : 'border-gray-200 hover:border-gray-300'
-                  }`}
-                >
-                  <div className="text-xl mb-1">🏥</div>
-                  <div className="font-semibold text-sm">Clinic Visit</div>
-                  <div className="text-xs text-gray-500 mt-1">Visit clinic</div>
-                </button>
+            <div className="space-y-5 p-6">
+              <div>
+                <label className="mb-3 block text-sm font-medium text-slate-700">
+                  Consultation Type
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    onClick={() => setAppointmentType("clinic")}
+                    className={`rounded-2xl border-2 p-4 text-center transition ${
+                      appointmentType === "clinic"
+                        ? "border-blue-500 bg-blue-50"
+                        : "border-slate-200 hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="mb-1 flex justify-center text-blue-600">
+                      <FiMapPin size={20} />
+                    </div>
+                    <div className="font-semibold text-slate-900">Clinic Visit</div>
+                    <div className="mt-1 text-xs text-slate-500">Visit clinic</div>
+                  </button>
 
+                  <button
+                    onClick={() => setAppointmentType("video")}
+                    className={`rounded-2xl border-2 p-4 text-center transition ${
+                      appointmentType === "video"
+                        ? "border-blue-500 bg-blue-50"
+                        : "border-slate-200 hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="mb-1 flex justify-center text-violet-600">
+                      <FiVideo size={20} />
+                    </div>
+                    <div className="font-semibold text-slate-900">Video Call</div>
+                    <div className="mt-1 text-xs text-slate-500">
+                      Online consultation
+                    </div>
+                  </button>
+                </div>
+
+                <p className="mt-3 text-center text-xs text-slate-500">
+                  {appointmentType === "video"
+                    ? "Video link will be shared after doctor confirmation"
+                    : "Visit clinic at your scheduled time"}
+                </p>
+              </div>
+
+              <div className="max-h-72 overflow-y-auto">
+                <h4 className="mb-3 font-semibold text-slate-700">Available Slots</h4>
+                {availableSlots.length > 0 ? (
+                  <div className="space-y-3">
+                    {availableSlots.map((slot, index) => (
+                      <div
+                        key={index}
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4"
+                      >
+                        <div className="flex-1">
+                          <p className="font-semibold text-slate-900">{slot.day}</p>
+                          <p className="mt-1 text-sm text-slate-600">
+                            {slot.startTime} - {slot.endTime}
+                          </p>
+                          {slot.date && (
+                            <p className="mt-1 text-xs text-slate-500">
+                              Date: {slot.date}
+                            </p>
+                          )}
+                        </div>
+                        <button
+                          onClick={() => handleBookAppointment(slot)}
+                          disabled={loading}
+                          className="rounded-2xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+                        >
+                          {loading ? "Booking..." : "Book"}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-10 text-center">
+                    <p className="font-semibold text-slate-700">
+                      No available slots found
+                    </p>
+                    <p className="mt-2 text-sm text-slate-500">
+                      Doctor hasn't set availability or all slots are booked.
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-end">
                 <button
-                  onClick={() => setAppointmentType('video')}
-                  className={`p-3 border-2 rounded-lg text-center transition-all ${
-                    appointmentType === 'video'
-                      ? 'border-blue-500 bg-blue-50'
-                      : 'border-gray-200 hover:border-gray-300'
-                  }`}
+                  onClick={() => setShowModal(false)}
+                  className="rounded-2xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                 >
-                  <div className="text-xl mb-1">📹</div>
-                  <div className="font-semibold text-sm">Video Call</div>
-                  <div className="text-xs text-gray-500 mt-1">Online consultation</div>
+                  Close
                 </button>
               </div>
-              
-              {appointmentType === 'video' && (
-                <p className="text-xs text-blue-600 mt-2 text-center">
-                  Video link will be shared after doctor confirmation
-                </p>
-              )}
-              {appointmentType === 'clinic' && (
-                <p className="text-xs text-green-600 mt-2 text-center">
-                  Visit clinic at scheduled time
-                </p>
-              )}
-            </div>
-
-            <div className="max-h-60 overflow-y-auto mb-4">
-              <h4 className="font-semibold text-gray-700 mb-3">Available Slots</h4>
-              {availableSlots.length > 0 ? (
-                <div className="space-y-2">
-                  {availableSlots.map((slot, index) => (
-                    <div
-                      key={index}
-                      className="flex justify-between items-center p-3 border border-gray-200 rounded-lg hover:bg-blue-50 transition"
-                    >
-                      <div className="flex-1">
-                        <p className="font-semibold text-gray-800">{slot.day}</p>
-                        <p className="text-sm text-gray-600">
-                          {slot.startTime} - {slot.endTime}
-                        </p>
-                        {slot.date && (
-                          <p className="text-xs text-gray-500">Date: {slot.date}</p>
-                        )}
-                      </div>
-                      <button
-                        onClick={() => handleBookAppointment(slot)}
-                        disabled={loading}
-                        className="bg-green-600 text-white px-3 py-2 rounded text-sm hover:bg-green-700 disabled:opacity-50"
-                      >
-                        {loading ? "Booking..." : "Book"}
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-4">
-                  <p className="text-gray-500">No available slots found.</p>
-                  <p className="text-sm text-gray-400 mt-2">
-                    Doctor hasn't set availability or all slots are booked.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <div className="flex justify-end space-x-3">
-              <button
-                onClick={() => setShowModal(false)}
-                className="px-4 py-2 rounded-md bg-gray-300 hover:bg-gray-400 text-gray-800 transition"
-              >
-                Close
-              </button>
             </div>
           </div>
         </div>
       )}
 
       {showChatbot && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm flex items-center justify-center z-50 ">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg mx-4">
-            <div className="bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-t-2xl px-6 py-4">
-              <div className="flex justify-between items-center">
-                <h3 className="text-xl font-semibold">AI Health Assistant</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 px-4 backdrop-blur-sm">
+          <div className="w-full max-w-xl overflow-hidden rounded-[26px] border border-white/60 bg-white shadow-2xl">
+            <div className="bg-gradient-to-r from-violet-600 to-blue-600 px-6 py-5 text-white">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-xl font-semibold">AI Health Assistant</h3>
+                  <p className="mt-1 text-sm opacity-90">
+                    Ask about symptoms, doctors, or general care guidance
+                  </p>
+                </div>
                 <button
                   onClick={() => setShowChatbot(false)}
-                  className="text-white hover:text-gray-200 text-xl"
+                  className="rounded-full bg-white/15 p-2 text-white transition hover:bg-white/25"
                 >
-                  ✕
+                  <FiX size={18} />
                 </button>
               </div>
-              <p className="text-sm opacity-90 mt-1">Ask me anything about health or doctors</p>
             </div>
 
-            <div className="p-4 max-h-80 overflow-y-auto">
+            <div className="max-h-[24rem] space-y-4 overflow-y-auto p-5">
               {chatMessages.length === 0 ? (
-                <div className="text-center text-gray-500 py-8">
-                  <p>Hello! I'm your AI health assistant.</p>
-                  <p className="text-sm mt-2">Ask me about symptoms, doctors, or health advice.</p>
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 px-5 py-10 text-center text-slate-500">
+                  <p className="font-semibold text-slate-700">
+                    Hello! I’m your AI health assistant.
+                  </p>
+                  <p className="mt-2 text-sm">
+                    Ask me about symptoms, doctors, or basic health guidance.
+                  </p>
                 </div>
               ) : (
                 <div className="space-y-4">
                   {chatMessages.map((msg, index) => (
                     <div
                       key={index}
-                      className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+                      className={`flex ${
+                        msg.sender === "user" ? "justify-end" : "justify-start"
+                      }`}
                     >
                       <div
-                        className={`max-w-xs lg:max-w-md px-4 py-2 rounded-2xl ${msg.sender === 'user'
-                          ? 'bg-blue-600 text-white rounded-br-none'
-                          : 'bg-gray-200 text-gray-800 rounded-bl-none'
-                          }`}
+                        className={`max-w-xs rounded-2xl px-4 py-3 text-sm lg:max-w-md ${
+                          msg.sender === "user"
+                            ? "bg-blue-600 text-white rounded-br-md"
+                            : "bg-slate-100 text-slate-800 rounded-bl-md"
+                        }`}
                       >
-                        <p className="text-sm">{msg.text}</p>
+                        <p>{msg.text}</p>
                         {msg.timestamp && (
-                          <p className="text-xs opacity-70 mt-1 text-right">
+                          <p className="mt-1 text-xs opacity-70 text-right">
                             {msg.timestamp}
                           </p>
                         )}
@@ -903,11 +1187,17 @@ const PatientDashboard = () => {
                   ))}
                   {loading && (
                     <div className="flex justify-start">
-                      <div className="bg-gray-200 text-gray-800 px-4 py-2 rounded-2xl rounded-bl-none">
+                      <div className="rounded-2xl rounded-bl-md bg-slate-100 px-4 py-3">
                         <div className="flex space-x-1">
-                          <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce"></div>
-                          <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '0.2s' }}></div>
-                          <div className="w-2 h-2 bg-gray-500 rounded-full animate-bounce" style={{ animationDelay: '0.4s' }}></div>
+                          <div className="h-2 w-2 animate-bounce rounded-full bg-slate-400" />
+                          <div
+                            className="h-2 w-2 animate-bounce rounded-full bg-slate-400"
+                            style={{ animationDelay: "0.2s" }}
+                          />
+                          <div
+                            className="h-2 w-2 animate-bounce rounded-full bg-slate-400"
+                            style={{ animationDelay: "0.4s" }}
+                          />
                         </div>
                       </div>
                     </div>
@@ -916,21 +1206,21 @@ const PatientDashboard = () => {
               )}
             </div>
 
-            <div className="p-4 border-t">
-              <div className="flex space-x-2">
+            <div className="border-t border-slate-200 p-5">
+              <div className="flex gap-2">
                 <input
                   type="text"
                   value={userMessage}
                   onChange={(e) => setUserMessage(e.target.value)}
                   onKeyPress={handleKeyPress}
                   placeholder="Type your health question..."
-                  className="flex-1 border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className={`${inputClass} flex-1`}
                   disabled={loading}
                 />
                 <button
                   onClick={handleSendMessage}
                   disabled={loading || !userMessage.trim()}
-                  className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="rounded-2xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
                 >
                   Send
                 </button>
@@ -941,61 +1231,75 @@ const PatientDashboard = () => {
       )}
 
       {showFeedbackModal && selectedDoctor && (
-        <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded-xl shadow-lg w-full max-w-md relative">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 px-4 backdrop-blur-sm">
+          <div className="relative w-full max-w-lg overflow-hidden rounded-[26px] border border-white/60 bg-white shadow-2xl">
+            <div className="bg-gradient-to-r from-blue-600 to-cyan-500 px-6 py-5 text-white">
+              <h3 className="text-xl font-semibold">
+                Feedback for Dr. {selectedDoctor.name}
+              </h3>
+              <p className="mt-1 text-sm opacity-90">
+                Share your consultation experience
+              </p>
+            </div>
+
             <button
-              className="absolute top-2 right-2 text-gray-500 hover:text-red-500 text-xl"
+              className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white transition hover:bg-white/25"
               onClick={() => setShowFeedbackModal(false)}
             >
-              ✕
+              <FiX size={18} />
             </button>
 
-            <h3 className="text-xl font-bold mb-4 text-blue-700">
-              Feedback for Dr. {selectedDoctor.name}
-            </h3>
+            <div className="space-y-5 p-6">
+              <div className="flex gap-2">{renderStars()}</div>
 
-            <div className="mb-4 flex space-x-1">{renderStars()}</div>
+              <textarea
+                rows="4"
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder="Write your feedback here..."
+                className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-4 text-slate-700 outline-none transition focus:border-blue-400 focus:ring-4 focus:ring-blue-100"
+              />
 
-            <textarea
-              rows="4"
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder="Write your feedback here..."
-              className="w-full border rounded p-2 mb-4"
-            />
-
-            {newReviewbtn ?
-              <button
-                onClick={() => {
-                  API.post("/reviews/submit", {
-                    doctor: selectedDoctor._id,
-                    rating,
-                    comment,
-                  })
-                    .then((res) => {
-                      toast.success(res.data.message);
-                      setShowFeedbackModal(false);
-                      fetchDoctorReviews(selectedDoctor._id);
-                      setRating(0);
-                      setComment("");
+              {newReviewbtn ? (
+                <button
+                  onClick={() => {
+                    API.post("/reviews/submit", {
+                      doctor: selectedDoctor._id,
+                      rating,
+                      comment,
                     })
-                    .catch((err) => {
-                      toast.error("Failed to submit feedback: " + (err.response?.data?.message || err.message));
-                    });
-                }}
-                className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700"
-              >
-                Submit Feedback
-              </button>
-              :
-              <button className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700" onClick={handleUpdateReview}>
-                Update Feedback
-              </button>
-            }
+                      .then((res) => {
+                        toast.success(res.data.message);
+                        setShowFeedbackModal(false);
+                        fetchDoctorReviews(selectedDoctor._id);
+                        setRating(0);
+                        setComment("");
+                      })
+                      .catch((err) => {
+                        toast.error(
+                          "Failed to submit feedback: " +
+                            (err.response?.data?.message || err.message)
+                        );
+                      });
+                  }}
+                  className="rounded-2xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+                >
+                  Submit Feedback
+                </button>
+              ) : (
+                <button
+                  className="rounded-2xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
+                  onClick={handleUpdateReview}
+                >
+                  Update Feedback
+                </button>
+              )}
+            </div>
           </div>
         </div>
       )}
-      <Footer  style={{marginTop: '100vh'}} />
+
+      <Footer />
     </div>
   );
 };

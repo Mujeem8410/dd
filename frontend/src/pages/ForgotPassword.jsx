@@ -1,6 +1,7 @@
 import { useState } from "react";
 import API from "../utils/api";
 import { toast } from "react-toastify";
+import { FiEye, FiEyeOff } from "react-icons/fi";
 
 const ForgotPassword = () => {
   const [email, setEmail] = useState("");
@@ -8,6 +9,8 @@ const ForgotPassword = () => {
   const [otp, setOtp] = useState("");
   const [newPass, setNewPass] = useState("");
   const [retypeNewPass, setRetypeNewPass] = useState("");
+  const [showNewPass, setShowNewPass] = useState(false);
+  const [showRetypeNewPass, setShowRetypeNewPass] = useState(false);
 
   const handleSendOtp = async () => {
     try {
@@ -72,20 +75,40 @@ const ForgotPassword = () => {
             value={otp}
             onChange={(e) => setOtp(e.target.value)}
           />
-          <input
-            type="password"
-            placeholder="New Password"
-            className="w-full border p-2 mb-4"
-            value={newPass}
-            onChange={(e) => setNewPass(e.target.value)}
-          />
-          <input
-            type="password"
-            placeholder="Retype new Password"
-            className="w-full border p-2 mb-4"
-            value={retypeNewPass}
-            onChange={(e) => setRetypeNewPass(e.target.value)}
-          />
+          <div className="relative mb-4">
+            <input
+              type={showNewPass ? "text" : "password"}
+              placeholder="New Password"
+              className="w-full border p-2 pr-12"
+              value={newPass}
+              onChange={(e) => setNewPass(e.target.value)}
+            />
+            <button
+              type="button"
+              onClick={() => setShowNewPass((prev) => !prev)}
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-blue-600"
+              aria-label={showNewPass ? "Hide new password" : "Show new password"}
+            >
+              {showNewPass ? <FiEyeOff size={18} /> : <FiEye size={18} />}
+            </button>
+          </div>
+          <div className="relative mb-4">
+            <input
+              type={showRetypeNewPass ? "text" : "password"}
+              placeholder="Retype new Password"
+              className="w-full border p-2 pr-12"
+              value={retypeNewPass}
+              onChange={(e) => setRetypeNewPass(e.target.value)}
+            />
+            <button
+              type="button"
+              onClick={() => setShowRetypeNewPass((prev) => !prev)}
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-500 hover:text-blue-600"
+              aria-label={showRetypeNewPass ? "Hide retyped password" : "Show retyped password"}
+            >
+              {showRetypeNewPass ? <FiEyeOff size={18} /> : <FiEye size={18} />}
+            </button>
+          </div>
           <p className="text-red-600 hidden msg mb-2">Please Enter same Password</p>
           <button onClick={handleVerifyOtp} className="bg-green-600 text-white px-4 py-2 rounded w-full">
             Reset Password

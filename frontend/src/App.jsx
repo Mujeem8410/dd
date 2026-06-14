@@ -9,13 +9,28 @@ import AdminDashboard from "./pages/AdminDashboard";
 import PrivateRoute from "./helper/PrivateRoute";
 import AdminUsers from "./components/AdminUsers";
 import AdminAppointments from "./components/AdminAppointments";
-import { ToastContainer } from "react-toastify";
+import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import ForgotPassword from "./pages/ForgotPassword";
 import VideoCall from "./components/VideoCall";
 import DoctorVideoCall from "./components/DoctorVideoCall";
+import { io } from "socket.io-client";
+import { useEffect } from "react";
+import { SOCKET_URL } from "./utils/runtimeConfig";
 
 function App() {
+  useEffect(() => {
+    const socket = io(SOCKET_URL);
+
+    socket.on('notification', (data) => {
+      toast[data.type || 'info'](data.message);
+    });
+
+    return () => {
+      socket.disconnect();
+    };
+  }, []);
+
   return (
     <>
       <Router>
@@ -28,7 +43,9 @@ function App() {
           
           {/* Video Call Routes */}
           <Route path="/video-call/:roomId" element={<VideoCall />} />
+          <Route path="/video-call/:roomId/:appointmentId" element={<VideoCall />} />
           <Route path="/doctor/video-call/:roomId" element={<DoctorVideoCall />} />
+          <Route path="/doctor/video-call/:roomId/:appointmentId" element={<DoctorVideoCall />} />
 
           {/* Role-Based Routes */}
           <Route path="/patient/dashboard" element={

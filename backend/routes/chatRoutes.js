@@ -163,7 +163,7 @@ router.post("/ai-recommendation", async (req, res) => {
             role: "doctor",
             specialization: new RegExp(specialization, "i"),
             isApproved: true
-        }).select("name specialization profileImage rating experience education availability");
+        }).select("name specialization profileImage rating experience education availability clinicName clinicAddress city consultationFee");
 
         console.log(`Found ${recommendedDoctors.length} ${specialization} doctors`);
 

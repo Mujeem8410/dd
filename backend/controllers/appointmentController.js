@@ -1,6 +1,12 @@
 const Appointment = require("../models/Appointment");
 const User = require("../models/User");
 
+const createLocalDateTime = (dateStr, timeStr) => {
+  const [year, month, day] = dateStr.split("-").map(Number);
+  const [hours, minutes] = timeStr.split(":").map(Number);
+  return new Date(year, month - 1, day, hours, minutes, 0, 0);
+};
+
 exports.createAppointment = async (req, res) => {
   try {
     const { 
@@ -18,6 +24,22 @@ exports.createAppointment = async (req, res) => {
 
     if (!doctor || !patient || !date || !startTime || !endTime) {
       return res.status(400).json({ message: "All fields are required" });
+    }
+
+    const slotStartDateTime = createLocalDateTime(date, startTime);
+    const slotEndDateTime = createLocalDateTime(date, endTime);
+    const now = new Date();
+
+    if (slotStartDateTime <= now) {
+      return res.status(400).json({
+        message: "This slot time has already passed. Please choose a future slot."
+      });
+    }
+
+    if (slotEndDateTime <= slotStartDateTime) {
+      return res.status(400).json({
+        message: "Invalid slot time. End time must be after start time."
+      });
     }
 
     const doctorDoc = await User.findById(doctor);
@@ -106,6 +128,12 @@ exports.createAppointment = async (req, res) => {
       appointment
     });
 
+    // Emit real-time notification
+    global.io.emit('notification', { 
+      message: `New appointment requested by ${appointment.patient.name} with Dr. ${appointment.doctor.name}`, 
+      type: 'info' 
+    });
+
   } catch (err) {
     console.error("Appointment creation error:", err);
     res.status(500).json({ message: "Error creating appointment", error: err.message });
@@ -168,5 +196,24 @@ exports.cancelAppointment = async (req, res) => {
   } catch (err) {
     console.error("Cancel error:", err.message);
     res.status(500).json({ message: "Failed to cancel", error: err.message });
+  }
+};
+
+exports.getAppointmentById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const appointment = await Appointment.findById(id)
+      .populate('doctor', 'name email specialization clinicName clinicAddress city consultationFee')
+      .populate('patient', 'name email');
+
+    if (!appointment) {
+      return res.status(404).json({ message: "Appointment not found" });
+    }
+
+    res.status(200).json(appointment);
+  } catch (err) {
+    console.error("Fetch appointment error:", err.message);
+    res.status(500).json({ message: "Failed to fetch appointment", error: err.message });
   }
 };

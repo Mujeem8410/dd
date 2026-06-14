@@ -1,15 +1,22 @@
 const express = require("express");
 const router = express.Router();
 const User = require("../models/User");
-const { createAppointment, getDoctors, getPatientHistory, cancelAppointment } = require("../controllers/appointmentController");
+const { createAppointment, getDoctors, getPatientHistory, cancelAppointment, getAppointmentById } = require("../controllers/appointmentController");
 const verifyToken = require("../middlewares/authMiddleware");
 const Appointment = require("../models/Appointment");
+
+const createLocalDateTime = (dateStr, timeStr) => {
+  const [year, month, day] = dateStr.split("-").map(Number);
+  const [hours, minutes] = timeStr.split(":").map(Number);
+  return new Date(year, month - 1, day, hours, minutes, 0, 0);
+};
 
 
 router.use(verifyToken);
 
 router.post("/appointments", createAppointment);
 router.delete("/appointments/cancel/:id", cancelAppointment);
+router.get("/appointment/:id", getAppointmentById);
 router.get("/finddoc", getDoctors)
 router.get("/:id/history", getPatientHistory);
 router.get("/doctor/:doctorId/availability", async (req, res) => {
@@ -42,7 +49,7 @@ const generateAvailableSlots = async (doctorId, availability) => {
   if (!availability || availability.length === 0) return [];
 
   const slots = [];
-  const today = new Date();
+  const now = new Date();
 
   const startRange = new Date();
   const endRange = new Date();
@@ -58,10 +65,9 @@ const generateAvailableSlots = async (doctorId, availability) => {
   }
 });
 
-
-  for (let i = 1; i <= 30; i++) {
-    const slotDate = new Date(today);
-    slotDate.setDate(today.getDate() + i);
+  for (let i = 0; i <= 30; i++) {
+    const slotDate = new Date(now);
+    slotDate.setDate(now.getDate() + i);
     const dayName = slotDate.toLocaleDateString('en-US', { weekday: 'long' });
 
     const dayAvailability = availability.find(avail => avail.day === dayName);
@@ -79,6 +85,7 @@ const generateAvailableSlots = async (doctorId, availability) => {
         const slotEnd = new Date(currentTime.getTime() + slotDuration);
 
         if (slotEnd <= end) {
+          const isPastOrStarted = currentTime <= now;
           const isSlotBooked = existingAppointments.some(app => {
             const appStart = new Date(`${dateStr}T${app.startTime}`);
             const appEnd = new Date(`${dateStr}T${app.endTime}`);
@@ -88,7 +95,7 @@ const generateAvailableSlots = async (doctorId, availability) => {
             );
           });
 
-          if (!isSlotBooked) {
+          if (!isSlotBooked && !isPastOrStarted) {
             slots.push({
               date: dateStr,
               day: dayName,
