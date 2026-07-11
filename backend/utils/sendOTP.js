@@ -25,7 +25,7 @@ const sendOTP = async (email, otp, userName) => {
       <h1 style="font-size: 36px; color: #1d4ed8; letter-spacing: 4px;">${otp}</h1>
     </div>
 
-    <p>This OTP is valid for <strong>10 minutes</strong>. Please <strong>do not share</strong> this code with anyone.</p>
+    <p>This OTP is valid for <strong>3 minutes</strong>. Please <strong>do not share</strong> this code with anyone.</p>
 
     <p>If you did not request this, you can safely ignore this email.</p>
 

@@ -20,7 +20,7 @@ const sendFpassMail = async (email, otp, userName) => {
       <p>We received a request to reset your password for your account.</p>
       <p>Please use the OTP/code below to reset your password:</p>
       <h1 style="color: #4f46e5;">${otp}</h1>
-      <p>This code will expire in <strong>10 minutes</strong>.</p>
+      <p>This code will expire in <strong>3 minutes</strong>.</p>
       <p>If you did not request a password reset, you can safely ignore this email.</p>
       <br/>
       <p>Thanks,<br/><strong>DocMeet Team</strong></p>

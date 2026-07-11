@@ -45,6 +45,25 @@ exports.acceptAppointment = async (req, res) => {
         console.log("Email error:", err.message);
       }
     }, 0); 
+
+    // Emit socket notification for real-time update
+    console.log("✅ Emitting appointment-confirmed event");
+    global.io.emit('notification', {
+      type: 'success',
+      message: `Appointment confirmed with Dr. ${updated.doctor.name}`,
+      appointmentId: updated._id,
+      patientId: updated.patient._id
+    });
+    global.io.emit('appointment-confirmed', {
+      appointmentId: updated._id,
+      patientId: updated.patient._id,
+      doctorId: updated.doctor._id
+    });
+    global.io.emit('appointment-update', {
+      appointmentId: updated._id,
+      status: 'confirmed'
+    });
+
     res.status(200).json({ message: "Appointment confirmed", appointment: updated });
   } catch (err) {
     res.status(500).json({ message: "Error updating status" });
@@ -77,6 +96,24 @@ exports.rejectAppointment = async (req, res) => {
         console.log("Email error:", err.message);
       }
     }, 0);
+
+    // Emit socket notification for real-time update
+    console.log("❌ Emitting appointment-rejected event");
+    global.io.emit('notification', {
+      type: 'error',
+      message: `Your appointment request with Dr. ${updated.doctor.name} has been rejected`,
+      appointmentId: updated._id,
+      patientId: updated.patient._id
+    });
+    global.io.emit('appointment-rejected', {
+      appointmentId: updated._id,
+      patientId: updated.patient._id,
+      doctorId: updated.doctor._id
+    });
+    global.io.emit('appointment-update', {
+      appointmentId: updated._id,
+      status: 'rejected'
+    });
 
     res.status(200).json({ message: "Appointment rejected", appointment: updated });
   } catch (err) {

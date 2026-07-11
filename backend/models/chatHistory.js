@@ -8,6 +8,10 @@ const PartSchema = new mongoose.Schema({
 const ContentSchema = new mongoose.Schema({
     role: { type: String, enum: ['user', 'model'], required: true },
     parts: { type: [PartSchema], required: true },
+    createdAt: {
+        type: Date,
+        default: Date.now
+    }
 }, { _id: false });
 
 

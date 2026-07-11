@@ -128,10 +128,14 @@ exports.createAppointment = async (req, res) => {
       appointment
     });
 
-    // Emit real-time notification
+    // Emit real-time notification to all connected clients
+    console.log("📢 Emitting appointment notification");
     global.io.emit('notification', { 
-      message: `New appointment requested by ${appointment.patient.name} with Dr. ${appointment.doctor.name}`, 
-      type: 'info' 
+      type: 'info',
+      message: `New appointment requested by ${appointment.patient.name} with Dr. ${appointment.doctor.name}`,
+      appointmentId: appointment._id,
+      doctorId: appointment.doctor._id,
+      patientId: appointment.patient._id
     });
 
   } catch (err) {

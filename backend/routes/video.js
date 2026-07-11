@@ -105,29 +105,41 @@ router.get('/check-access/:roomId', auth, async (req, res) => {
 
     const appointment = videoSession.appointment;
     const currentTime = new Date();
-    const appointmentDate = new Date(appointment.date);
-    const [startHours, startMinutes] = appointment.startTime.split(':');
     
-
-    appointmentDate.setHours(parseInt(startHours), parseInt(startMinutes), 0, 0);
+    // Parse date and time to create appointment datetime
+    const [year, month, day] = appointment.date.split('-').map(Number);
+    const [startHours, startMinutes] = appointment.startTime.split(':').map(Number);
     
-  
-    const timeDiff = (appointmentDate.getTime() - currentTime.getTime()) / (1000 * 60);
+    // Create appointment time in UTC to match backend
+    const appointmentTime = new Date(Date.UTC(year, month - 1, day, startHours, startMinutes, 0));
     
-  
-    const canAccess = timeDiff <= 10 && timeDiff >= -30;
+    // Get current time in UTC
+    const currentTimeUTC = new Date();
+    
+    // Calculate difference in minutes
+    const timeDiffMs = appointmentTime.getTime() - currentTimeUTC.getTime();
+    const timeDiffMinutes = timeDiffMs / (1000 * 60);
+    
+    console.log(`📅 Appointment: ${appointment.date} ${appointment.startTime}`);
+    console.log(`🕐 Current Time: ${currentTimeUTC.toISOString()}`);
+    console.log(`⏱️  Time Difference (mins): ${timeDiffMinutes.toFixed(2)}`);
+    
+    // Can access 10 minutes before to 30 minutes after
+    const canAccess = timeDiffMinutes <= 10 && timeDiffMinutes >= -30;
     
     res.json({
       accessible: canAccess,
       appointmentTime: appointment.startTime,
       appointmentDate: appointment.date,
-      timeDifference: Math.round(timeDiff),
+      timeDifference: Math.round(timeDiffMinutes),
+      currentTime: currentTimeUTC.toISOString(),
       message: canAccess 
         ? 'You can join the video call' 
-        : `Video call will be available 10 minutes before your appointment time (${appointment.startTime})`
+        : `Video call will be available 10 minutes before your appointment time (${appointment.date} ${appointment.startTime})`
     });
 
   } catch (error) {
+    console.error('Check-access error:', error);
     res.status(500).json({ 
       accessible: false,
       message: error.message 
